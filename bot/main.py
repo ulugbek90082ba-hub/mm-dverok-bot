@@ -1,0 +1,232 @@
+"""MM DVEROK Instagram bot: kommentlar va Direct xabarlarga darhol, individual javob."""
+import asyncio
+import logging
+import re
+import time
+
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse
+
+from . import brain, config, db, ig, media, telegram
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+log = logging.getLogger("main")
+app = FastAPI()
+
+DM_DEBOUNCE = 2.0  # lid ketma-ket bir nechta xabar yozsa, bittaga jamlab javob beramiz
+_dm_buffers: dict[str, list[dict]] = {}
+_dm_tasks: dict[str, asyncio.Task] = {}
+_bg: set[asyncio.Task] = set()
+
+
+def _spawn(coro):
+    t = asyncio.create_task(coro)
+    _bg.add(t)
+    t.add_done_callback(_bg.discard)
+
+
+def _has_words(text: str) -> bool:
+    """Faqat smaylik / tag bo'lmagan matn."""
+    stripped = re.sub(r"@[\w.]+", "", text or "")
+    return bool(re.search(r"[0-9A-Za-zА-Яа-яЎўҚқҒғҲҳЁёʻʼ']", stripped))
+
+
+@app.on_event("startup")
+async def startup():
+    try:
+        me = await ig.me()
+        db.kv_set("own_id", str(me.get("user_id") or me.get("id")))
+        db.kv_set("own_username", me.get("username"))
+        log.info("Instagram: @%s", me.get("username"))
+    except Exception as e:
+        log.error("Instagramga ulanib bo'lmadi: %s", e)
+        await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi: {e}")
+    _spawn(media.poll_new_media_forever())
+    _spawn(telegram.commands_forever())
+    _spawn(telegram.evening_report_forever())
+    await telegram.send("✅ MM DVEROK bot ishga tushdi. /yordam — buyruqlar.")
+
+
+@app.get("/")
+async def health():
+    return {"ok": True}
+
+
+@app.get("/privacy")
+async def privacy():
+    # Meta ilovasini "Live" rejimga o'tkazish uchun maxfiylik siyosati sahifasi kerak
+    return PlainTextResponse(
+        "MM DVEROK maxfiylik siyosati. Biz Instagram orqali yozilgan xabar va kommentlarni faqat mijozga javob "
+        "berish va buyurtmani rasmiylashtirish uchun ishlatamiz. Ma'lumotlar uchinchi shaxslarga sotilmaydi. "
+        f"Ma'lumotlaringizni o'chirish uchun qo'ng'iroq qiling: {config.PHONE}."
+    )
+
+
+@app.get("/webhook")
+async def verify(request: Request):
+    p = request.query_params
+    if p.get("hub.mode") == "subscribe" and p.get("hub.verify_token") == config.WEBHOOK_VERIFY_TOKEN:
+        return PlainTextResponse(p.get("hub.challenge", ""))
+    return Response(status_code=403)
+
+
+@app.post("/webhook")
+async def receive(request: Request):
+    body = await request.body()
+    if not ig.verify_signature(body, request.headers.get("x-hub-signature-256")):
+        log.warning("Imzo noto'g'ri, rad etildi")
+        return Response(status_code=403)
+    payload = await request.json()
+    for entry in payload.get("entry", []):
+        own_id = str(entry.get("id") or db.kv_get("own_id") or "")
+        for change in entry.get("changes", []):
+            if change.get("field") == "comments":
+                _spawn(handle_comment(change.get("value", {}), own_id))
+        for ev in entry.get("messaging", []):
+            _spawn(handle_messaging(ev, own_id))
+    return {"ok": True}  # Instagram'ga darhol javob qaytaramiz, ish fonda davom etadi
+
+
+# ---------------- KOMMENTLAR ----------------
+async def handle_comment(v: dict, own_id: str):
+    try:
+        cid = v.get("id")
+        frm = v.get("from", {})
+        username = frm.get("username", "")
+        text = v.get("text", "")
+        media_id = (v.get("media") or {}).get("id")
+        if not cid or not db.first_time(f"c:{cid}"):
+            return
+        if str(frm.get("id")) == own_id or username == db.kv_get("own_username"):
+            return  # o'zimizning komment
+        if db.kv_get("paused") or not _has_words(text):
+            return
+        t0 = time.time()
+        m = await media.ensure_analyzed(media_id) if media_id else None
+        thread = f"c:{username}:{media_id}"
+        hist = db.get_history(thread)
+        res = await brain.make_reply("comment", username, text, m, hist)
+        db.add_history(thread, "user", text)
+        if res["skip"] or not res["reply"].strip():
+            return
+        await ig.reply_comment(cid, res["reply"])
+        db.add_history(thread, "assistant", res["reply"])
+        dm_sent = ""
+        if config.PRIVATE_REPLY and res["is_lead"] and res["dm_text"].strip():
+            try:
+                r = await ig.private_reply(cid, res["dm_text"])
+                if r.get("recipient_id"):
+                    db.kv_set(f"thread_media:{r['recipient_id']}", media_id)
+                    db.add_history(f"dm:{r['recipient_id']}", "assistant", res["dm_text"])
+                dm_sent = f"\n📩 Direct'ga ham yozildi: {res['dm_text']}"
+            except Exception as e:
+                log.warning("Direct'ga shaxsiy javob ketmadi: %s", e)
+        await _report("komment", username, text, res, m, time.time() - t0, extra=dm_sent)
+    except Exception as e:
+        log.exception("Komment xatosi: %s", e)
+        await telegram.send(f"⚠️ Kommentga javob berib bo'lmadi (@{v.get('from', {}).get('username')}): "
+                            f"{v.get('text')}\nXato: {e}")
+
+
+# ---------------- DIRECT ----------------
+async def handle_messaging(ev: dict, own_id: str):
+    msg = ev.get("message")
+    if not msg:
+        return
+    sender = str(ev.get("sender", {}).get("id", ""))
+    recipient = str(ev.get("recipient", {}).get("id", ""))
+    mid = msg.get("mid", "")
+    if msg.get("is_echo") or sender == own_id:
+        # Bizning tomondan ketgan xabar. Bot yubormagan bo'lsa — egasi o'zi yozgan: suhbatni egasiga qoldiramiz.
+        await asyncio.sleep(3)  # bot yuborgan xabar 'sent' jadvaliga yozilib ulgurishi uchun
+        if mid and not db.was_sent_by_bot(mid) and recipient:
+            db.set_takeover(f"dm:{recipient}", config.OWNER_TAKEOVER_HOURS)
+            if msg.get("text"):
+                db.add_history(f"dm:{recipient}", "assistant", msg["text"])
+        return
+    if not mid or not db.first_time(f"m:{mid}"):
+        return
+    _dm_buffers.setdefault(sender, []).append(msg)
+    old = _dm_tasks.get(sender)
+    if old and not old.done():
+        old.cancel()
+    _dm_tasks[sender] = asyncio.create_task(_answer_dm_later(sender))
+
+
+async def _answer_dm_later(sender: str):
+    try:
+        await asyncio.sleep(DM_DEBOUNCE)
+    except asyncio.CancelledError:
+        return
+    msgs = _dm_buffers.pop(sender, [])
+    if msgs:
+        await answer_dm(sender, msgs)
+
+
+def _shared_media_id(msgs):
+    for m in msgs:
+        for a in m.get("attachments", []) or []:
+            p = a.get("payload") or {}
+            if p.get("reel_video_id"):
+                return str(p["reel_video_id"])
+            url = p.get("url") or ""
+            for row in db.recent_media(50):
+                link = (row.get("permalink") or "").rstrip("/")
+                if link and link.split("/")[-1] and link.split("/")[-1] in url:
+                    return row["media_id"]
+    return None
+
+
+async def answer_dm(sender: str, msgs: list[dict]):
+    thread = f"dm:{sender}"
+    texts, notes = [], []
+    for m in msgs:
+        if m.get("text"):
+            texts.append(m["text"])
+        for a in m.get("attachments", []) or []:
+            notes.append(f"[lid {a.get('type', 'fayl')} yubordi: {(a.get('payload') or {}).get('title', '')}]")
+    text = "\n".join(texts + notes).strip()
+    try:
+        if db.kv_get("paused"):
+            return
+        if db.owner_took_over(thread):
+            db.add_history(thread, "user", text)
+            await telegram.send(f"👤 Direct (@{sender}) — siz o'zingiz gaplashyapsiz, bot aralashmadi:\n{text}")
+            return
+        t0 = time.time()
+        shared = _shared_media_id(msgs)
+        m = None
+        if shared:
+            m = await media.ensure_analyzed(shared)
+            if m:
+                db.kv_set(f"thread_media:{sender}", shared)
+        if not m:
+            last = db.kv_get(f"thread_media:{sender}")
+            m = db.get_media(last) if last else None
+        user = await ig.get_user(sender)
+        username = user.get("username") or sender
+        extra = ""
+        if notes and not shared:
+            extra = "Lid rasm/video/post yubordi, lekin u bizning qaysi videomiz ekanini aniqlab bo'lmadi."
+        res = await brain.make_reply("dm", username, text or "(bo'sh xabar)", m, db.get_history(thread), extra)
+        db.add_history(thread, "user", text)
+        if res["skip"] or not res["reply"].strip():
+            return
+        await ig.send_dm(sender, res["reply"])
+        db.add_history(thread, "assistant", res["reply"])
+        await _report("Direct", username, text, res, m, time.time() - t0)
+    except Exception as e:
+        log.exception("Direct xatosi: %s", e)
+        await telegram.send(f"⚠️ Direct'ga javob berib bo'lmadi ({sender}): {text}\nXato: {e}")
+
+
+async def _report(channel, username, question, res, m, secs, extra=""):
+    db.log_lead(channel=channel, username=username, media_id=(m or {}).get("media_id"), question=question,
+                reply=res["reply"], temperature=res["temperature"], phone=res["phone"], note=res["owner_note"])
+    icon = {"issiq": "🔥", "iliq": "🙂", "sovuq": "❄️"}.get(res["temperature"], "")
+    video = f"\n🎬 Video: {m.get('permalink')}" if m and m.get("permalink") else ""
+    phone = f"\n📞 RAQAM: {res['phone']} — qo'ng'iroq qiling!" if res["phone"] else ""
+    await telegram.send(
+        f"{icon} {channel}: @{username} ({secs:.1f} s){video}\n"
+        f"❓ {question}\n💬 Javob: {res['reply']}{extra}{phone}\n📝 {res['owner_note']}"
+    )
