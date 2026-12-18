@@ -24,7 +24,14 @@ OPENAI_API_KEY = _env("OPENAI_API_KEY")
 TRANSCRIBE_MODEL = _env("TRANSCRIBE_MODEL", "whisper-1")
 
 # Egasiga hisobot (Telegram)
-TELEGRAM_BOT_TOKEN = _env("TELEGRAM_BOT_TOKEN")
+def _tg_token(raw: str) -> str:
+    # Telefonda nusxalanganda token ichiga qator tashlanishi yoki ortiqcha matn tushishi mumkin
+    import re
+    m = re.search(r"\d{6,}:[A-Za-z0-9_-]{30,}", re.sub(r"\s+", "", raw))
+    return m.group(0) if m else re.sub(r"\s+", "", raw)
+
+
+TELEGRAM_BOT_TOKEN = _tg_token(_env("TELEGRAM_BOT_TOKEN"))
 TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID")
 
 # Boshqa
