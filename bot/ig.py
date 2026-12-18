@@ -25,10 +25,20 @@ def verify_signature(body: bytes, header: str | None) -> bool:
     return hmac.compare_digest(expected, header[7:])
 
 
+class IGError(Exception):
+    pass
+
+
+def _check(r, path: str):
+    # Xato matnida URL (va unda token) ko'rinmasligi uchun o'zimiz xato yasaymiz
+    if r.status_code >= 400:
+        raise IGError(f"Instagram {path}: {r.status_code} {r.text[:300]}")
+
+
 async def _get(path: str, **params):
     params["access_token"] = token()
     r = await _http.get(f"{config.IG_GRAPH}/{path}", params=params)
-    r.raise_for_status()
+    _check(r, path)
     return r.json()
 
 
@@ -37,7 +47,7 @@ async def _post(path: str, json_body=None, **params):
     r = await _http.post(f"{config.IG_GRAPH}/{path}", params=params, json=json_body)
     if r.status_code >= 400:
         log.error("IG POST %s -> %s %s", path, r.status_code, r.text[:500])
-    r.raise_for_status()
+    _check(r, path)
     return r.json()
 
 
@@ -63,7 +73,7 @@ async def get_user(igsid: str):
 
 async def download(url: str) -> bytes:
     r = await _http.get(url, follow_redirects=True, timeout=120)
-    r.raise_for_status()
+    _check(r, "download")
     return r.content
 
 

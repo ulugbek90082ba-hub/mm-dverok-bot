@@ -343,7 +343,13 @@ async def commands_forever():
         while True:
             try:
                 r = await http.get(_api("getUpdates"), params={"offset": offset, "timeout": 50})
-                for u in r.json().get("result", []):
+                data = r.json()
+                if not data.get("ok"):
+                    log.error("Telegram getUpdates xatosi: %s %s (TELEGRAM_BOT_TOKEN to'g'rimi?)",
+                              data.get("error_code"), data.get("description"))
+                    await asyncio.sleep(30)
+                    continue
+                for u in data.get("result", []):
                     offset = u["update_id"] + 1
                     db.kv_set("tg_offset", offset)
                     cb = u.get("callback_query")
