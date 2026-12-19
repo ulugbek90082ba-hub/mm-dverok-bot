@@ -285,6 +285,7 @@ async def _handle(text: str, chat_id: str):
         await send(HELP, chat_id, buttons=[
             [("📚 Baza", "baza"), ("🎬 Videolar", "videolar")],
             [("👥 Lidlar", "lidlar"), ("📞 Raqamlar", "raqamlar")],
+            [("📋 Ishlar rejasi", "ishlar")],
             [("📊 Hisobot", "hisobot"), ("ℹ️ Holat", "holat")]])
     elif cmd == "/baza":
         await send("📚 Bilimlar bazasi. Bo'limni tanlang:", chat_id, buttons=kb_menu())
@@ -389,7 +390,7 @@ async def _handle_callback(data: str, chat_id: str):
     elif data.startswith("esl_snz:"):
         eslatma.snooze(int(data[8:]))
         await send("⏰ Xo'p, 1 soatdan keyin yana eslataman.", chat_id)
-    elif data in ("lidlar", "raqamlar", "hisobot", "holat"):
+    elif data in ("lidlar", "raqamlar", "hisobot", "holat", "ishlar"):
         await _handle("/" + data, chat_id)
 
 
