@@ -38,3 +38,11 @@
 - Keyingi: targetolog tugagach (≈20 dek) mm.dverok'ni Mshop'dan o'z sahifasiga ("Mm Dverok Sifatni Qadirlovchilar Uchun") ulash,
   keyin 2 ta "Yozish" (messages) reklama: temir eshik DgiHP6aIxYD + oyna-rom DgmhItkIeme, Xorazm, 25–60, 5 $/kun. "ha" olmasdan yoqilmaydi.
 - Bot: Direct ≤600 belgi + bo'laklab yuborish, zaxira javob, raqam+tuman so'rash, buyruqlar / siz ham ishlaydi, /tahlil.
+
+## 2026-12-19 (tun): target yoqishga urinish
+- Kampaniya yaratildi (o'chiq, bo'sh): 120253814895390560 "MM DVEROK — Direct yozish (Xorazm)", OUTCOME_ENGAGEMENT.
+- Ad set yaratilmadi: Meta xatosi "Недостаточно прав доступа к Странице" (sahifa 1467727666429701).
+- Egasi qiladi: Business → Страницы → sahifaga ad account 989339790320757 ni qo'shish; mm.dverok'ni shu sahifaga ulash.
+  Keyin ham xato bo'lsa — Windsor'da Facebook'ni qayta ulash.
+- Tayyor sozlamalar: Xorazm region key 3917, 25–60, faqat Instagram, INSTAGRAM_DIRECT, CONVERSATIONS, 500 (=5 $)/kun har biriga.
+  Videolar: temir eshik 18135173278810375 (DgiHP6aIxYD), oyna-rom 17969913332981366 (DgmhItkIeme).
