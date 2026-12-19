@@ -8,7 +8,9 @@ def _env(name: str, default: str = "") -> str:
 
 # Instagram (Instagram Login API, graph.instagram.com)
 IG_ACCESS_TOKEN = _env("IG_ACCESS_TOKEN")
-IG_APP_SECRET = _env("IG_APP_SECRET")
+IG_APP_SECRET = _env("IG_APP_SECRET").strip()
+IG_APP_ID = _env("IG_APP_ID", "1903739577708797")
+PUBLIC_URL = _env("RENDER_EXTERNAL_URL", "https://mm-dverok-bot.onrender.com").rstrip("/")
 IG_API_VERSION = _env("IG_API_VERSION", "v23.0")
 IG_GRAPH = f"https://graph.instagram.com/{IG_API_VERSION}"
 WEBHOOK_VERIFY_TOKEN = _env("WEBHOOK_VERIFY_TOKEN", "mmdverok-verify")

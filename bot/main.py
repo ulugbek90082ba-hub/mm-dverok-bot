@@ -33,6 +33,18 @@ def _has_words(text: str) -> bool:
     return bool(re.search(r"[0-9A-Za-zА-Яа-яЎўҚқҒғҲҳЁёʻʼ']", stripped))
 
 
+async def _auto_webhooks():
+    if not config.IG_APP_SECRET:
+        return
+    await asyncio.sleep(15)  # server tekshiruvga javob bera oladigan bo'lsin
+    try:
+        await ig.subscribe_webhooks()
+        await telegram.send("📡 Webhook ulandi: kommentlar va Direct xabarlar endi botga keladi.")
+    except Exception as e:
+        log.error("Webhook ulanmadi: %s", e)
+        await telegram.send(f"⚠️ Webhook ulanmadi: {e}")
+
+
 @app.on_event("startup")
 async def startup():
     try:
@@ -45,6 +57,7 @@ async def startup():
     except Exception as e:
         log.error("Instagramga ulanib bo'lmadi: %s", e)
         await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi ({ig.token_info()}): {e}")
+    _spawn(_auto_webhooks())
     _spawn(media.poll_new_media_forever())
     _spawn(telegram.commands_forever())
     _spawn(telegram.evening_report_forever())

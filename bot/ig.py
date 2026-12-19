@@ -190,3 +190,23 @@ async def refresh_token_if_needed():
     else:
         log.error("Token yangilanmadi: %s %s", r.status_code, r.text[:300])
         raise RuntimeError(f"Instagram token yangilanmadi: {r.status_code}")
+
+
+async def subscribe_webhooks() -> str:
+    """Ilova sozlamalariga webhook'ni o'zimiz yozamiz (egasi qo'lda qilmasin)."""
+    if not config.IG_APP_SECRET:
+        return "IG_APP_SECRET yo'q"
+    r = await _http.post(
+        f"{FB_GRAPH}/{config.IG_APP_ID}/subscriptions",
+        params={
+            "object": "instagram",
+            "callback_url": f"{config.PUBLIC_URL}/webhook",
+            "fields": "comments,messages",
+            "verify_token": config.WEBHOOK_VERIFY_TOKEN,
+            "include_values": "true",
+            "access_token": f"{config.IG_APP_ID}|{config.IG_APP_SECRET}",
+        },
+    )
+    if r.status_code >= 400:
+        raise IGError(f"webhook obunasi: {r.status_code} {r.text[:300]}")
+    return "ok"
