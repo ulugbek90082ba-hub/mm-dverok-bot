@@ -488,7 +488,14 @@ async def _guruh(msg: dict, chat_id: str) -> bool:
     frm = str((msg.get("from") or {}).get("id", ""))
     if text.split("@")[0].strip().lower() == "/ulash" and (frm == config.TELEGRAM_CHAT_ID or typ == "channel"):
         db.kv_set("yt_group", chat_id)
-        await send("✅ Bu guruh ulandi. Endi bu yerga YouTube video tashlasangiz, bot mijozlarga yuborishni taklif qiladi.", chat_id)
+        # kanalda hammaga ko'rinmasin: /ulash xabarini o'chiramiz, tasdiqni egasiga yozamiz
+        try:
+            await _call("deleteMessage", chat_id=chat_id, message_id=msg.get("message_id"))
+        except Exception:
+            pass
+        title = msg.get("chat", {}).get("title", "")
+        await send(f"✅ '{title}' ulandi. Endi u yerga YouTube video tashlasangiz, "
+                   f"bot sizdan mijozlarga yuborishni so'raydi.")
         return True
     if chat_id != db.kv_get("yt_group"):
         return True
