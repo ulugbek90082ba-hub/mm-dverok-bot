@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, db
+from . import config, db, ig
 
 log = logging.getLogger("telegram")
 TZ = timezone(timedelta(hours=5))
@@ -47,7 +47,8 @@ HELP = """🤖 MM DVEROK bot paneli
    (Shunchaki savol yozsangiz ham sinov bo'ladi)
 
 ⏸ /pauza, ▶️ /davom — botni to'xtatish/yoqish
-ℹ️ /holat — bot holati"""
+ℹ️ /holat — bot holati
+🟢 /jonli — mijozlarga o'zi yozsin, 🧪 /sinovrejim — faqat sizga ko'rsatsin"""
 
 
 def _api(method):
@@ -298,10 +299,17 @@ async def _handle(text: str, chat_id: str):
     elif cmd == "/davom":
         db.kv_set("paused", False)
         await send("▶️ Bot yana ishlayapti.", chat_id)
+    elif cmd == "/jonli":
+        db.kv_set("dry_run", False)
+        await send("🟢 Haqiqiy rejim yoqildi: bot mijozlarga Instagram'da o'zi javob yozadi.\n"
+                   "Sinovga qaytarish: /sinovrejim", chat_id)
+    elif cmd == "/sinovrejim":
+        db.kv_set("dry_run", True)
+        await send("🧪 Sinov rejimi: bot mijozlarga yozmaydi, javobni faqat sizga ko'rsatadi. Yoqish: /jonli", chat_id)
     elif cmd == "/holat":
         n = len(db.leads_since(time.time() - 86400))
         await send(f"Bot: {'⏸ TO`XTATILGAN' if db.kv_get('paused') else '▶️ ishlayapti'}"
-                   f"{' (SINOV rejimi: Instagramga yubormaydi)' if config.DRY_RUN else ''}\n"
+                   f"{' (SINOV rejimi: Instagramga yubormaydi)' if ig.dry_run() else ''}\n"
                    f"Oxirgi 24 soatda: {n} ta suhbat\n"
                    f"Tahlil qilingan videolar: {len(db.recent_media(1000))}\n"
                    f"Qo'shimcha qonunlar: {len(db.list_rules())}", chat_id)

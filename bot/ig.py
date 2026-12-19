@@ -49,6 +49,12 @@ def msg_path() -> str:
     return "me/messages"
 
 
+def dry_run() -> bool:
+    """Telegram'dagi /jonli yoki /sinovrejim buyrug'i Render sozlamasidan ustun."""
+    v = db.kv_get("dry_run")
+    return config.DRY_RUN if v is None else bool(v)
+
+
 def token_info() -> str:
     t = user_token()
     return f"turi {t[:4]}…, uzunligi {len(t)}" if t else "kalit yo'q"
@@ -148,14 +154,14 @@ async def download(url: str) -> bytes:
 
 
 async def reply_comment(comment_id: str, text: str):
-    if config.DRY_RUN:
+    if dry_run():
         return {"dry_run": True}
     return await _post(f"{comment_id}/replies", message=text)
 
 
 async def private_reply(comment_id: str, text: str):
     """Komment yozgan odamga Direct'ga xabar (har bir kommentga 1 marta, 7 kun ichida)."""
-    if config.DRY_RUN:
+    if dry_run():
         return {"dry_run": True}
     res = await _post(msg_path(), json_body={"recipient": {"comment_id": comment_id}, "message": {"text": text}})
     if res.get("message_id"):
@@ -164,7 +170,7 @@ async def private_reply(comment_id: str, text: str):
 
 
 async def send_dm(igsid: str, text: str):
-    if config.DRY_RUN:
+    if dry_run():
         return {"dry_run": True}
     res = await _post(msg_path(), json_body={"recipient": {"id": igsid}, "message": {"text": text}})
     if res.get("message_id"):
