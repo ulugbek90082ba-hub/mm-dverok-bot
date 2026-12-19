@@ -542,6 +542,11 @@ async def commands_forever():
                     if cb:
                         await _call("answerCallbackQuery", callback_query_id=cb["id"])
                         asyncio.create_task(_handle_callback(cb.get("data", ""), chat_id))
+                    elif (msg.get("forward_origin") or {}).get("type") == "channel" or msg.get("forward_from_chat"):
+                        ch = (msg.get("forward_origin") or {}).get("chat") or msg.get("forward_from_chat") or {}
+                        db.kv_set("yt_group", str(ch.get("id")))
+                        asyncio.create_task(send(f"✅ '{ch.get('title', '')}' kanali ulandi. Endi u yerga YouTube video "
+                                                 f"tashlasangiz, bot sizdan mijozlarga yuborishni so'raydi.", chat_id))
                     elif msg.get("contact"):
                         asyncio.create_task(_kontakt(msg["contact"], chat_id))
                     elif msg.get("text"):
