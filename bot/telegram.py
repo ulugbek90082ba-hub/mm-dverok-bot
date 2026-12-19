@@ -263,6 +263,11 @@ async def test_reply(arg: str, chat_id: str):
 async def _handle(text: str, chat_id: str):
     from . import media
     t = text.strip()
+    # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
+    _w = t.split(" ")[0].lower()
+    if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar"}:
+        t = "/" + t
     if not t.startswith("/"):
         await test_reply(t, chat_id)
         return
