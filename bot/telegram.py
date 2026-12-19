@@ -486,7 +486,7 @@ async def _guruh(msg: dict, chat_id: str) -> bool:
         return False
     text = msg.get("text") or msg.get("caption") or ""
     frm = str((msg.get("from") or {}).get("id", ""))
-    if text.split("@")[0].strip().lower() == "/ulash" and (frm == config.TELEGRAM_CHAT_ID or typ == "channel"):
+    if text.split("@")[0].strip().lower().lstrip("/") == "ulash" and (frm == config.TELEGRAM_CHAT_ID or typ == "channel"):
         db.kv_set("yt_group", chat_id)
         # kanalda hammaga ko'rinmasin: /ulash xabarini o'chiramiz, tasdiqni egasiga yozamiz
         try:
