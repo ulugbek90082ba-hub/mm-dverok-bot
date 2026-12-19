@@ -40,9 +40,11 @@ async def startup():
         db.kv_set("own_id", str(me.get("user_id") or me.get("id")))
         db.kv_set("own_username", me.get("username"))
         log.info("Instagram: @%s", me.get("username"))
+        await telegram.send(f"🔗 Instagram ulandi: @{me.get('username')} (kalit {ig.token_info()}"
+                            + (f", sahifa: {me['page']}" if me.get("page") else "") + ")")
     except Exception as e:
         log.error("Instagramga ulanib bo'lmadi: %s", e)
-        await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi: {e}")
+        await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi ({ig.token_info()}): {e}")
     _spawn(media.poll_new_media_forever())
     _spawn(telegram.commands_forever())
     _spawn(telegram.evening_report_forever())

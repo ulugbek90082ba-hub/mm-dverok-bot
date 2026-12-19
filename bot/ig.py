@@ -12,8 +12,46 @@ log = logging.getLogger("ig")
 _http = httpx.AsyncClient(timeout=30)
 
 
+FB_GRAPH = "https://graph.facebook.com/v23.0"
+DEFAULT_IG_ID = "17841463312960554"  # mm.dverok
+
+
+def _clean(t: str) -> str:
+    return "".join((t or "").split()).strip("\"'")
+
+
+def user_token() -> str:
+    return _clean(db.kv_get("ig_token") or config.IG_ACCESS_TOKEN)
+
+
+def fb_mode() -> bool:
+    """Facebook orqali olingan kalit (EAA...) bo'lsa graph.facebook.com ishlatiladi."""
+    return user_token().startswith("EAA")
+
+
 def token() -> str:
-    return db.kv_get("ig_token") or config.IG_ACCESS_TOKEN
+    if fb_mode():
+        return db.kv_get("fb_page_token") or user_token()
+    return user_token()
+
+
+def base() -> str:
+    return FB_GRAPH if fb_mode() else config.IG_GRAPH
+
+
+def ig_id() -> str:
+    return "me" if not fb_mode() else (db.kv_get("fb_ig_id") or DEFAULT_IG_ID)
+
+
+def msg_path() -> str:
+    if fb_mode():
+        return f"{db.kv_get('fb_page_id') or 'me'}/messages"
+    return "me/messages"
+
+
+def token_info() -> str:
+    t = user_token()
+    return f"turi {t[:4]}…, uzunligi {len(t)}" if t else "kalit yo'q"
 
 
 def verify_signature(body: bytes, header: str | None) -> bool:
@@ -35,28 +73,60 @@ def _check(r, path: str):
         raise IGError(f"Instagram {path}: {r.status_code} {r.text[:300]}")
 
 
-async def _get(path: str, **params):
-    params["access_token"] = token()
-    r = await _http.get(f"{config.IG_GRAPH}/{path}", params=params)
+async def _get(path: str, _tok: str | None = None, **params):
+    params["access_token"] = _tok or token()
+    r = await _http.get(f"{base()}/{path}", params=params)
     _check(r, path)
     return r.json()
 
 
 async def _post(path: str, json_body=None, **params):
     params["access_token"] = token()
-    r = await _http.post(f"{config.IG_GRAPH}/{path}", params=params, json=json_body)
+    r = await _http.post(f"{base()}/{path}", params=params, json=json_body)
     if r.status_code >= 400:
         log.error("IG POST %s -> %s %s", path, r.status_code, r.text[:500])
     _check(r, path)
     return r.json()
 
 
+async def _setup_fb():
+    """Facebook kaliti: sahifani, uning kalitini va Instagram ID'ni topamiz."""
+    data = await _get("me/accounts", _tok=user_token(),
+                      fields="id,name,access_token,instagram_business_account{id,username}", limit=100)
+    pages = data.get("data", [])
+    chosen = next((p for p in pages if (p.get("instagram_business_account") or {}).get("id") == DEFAULT_IG_ID), None)
+    chosen = chosen or next((p for p in pages if p.get("instagram_business_account")), None)
+    if chosen:
+        db.kv_set("fb_page_id", chosen["id"])
+        db.kv_set("fb_page_token", chosen["access_token"])
+        db.kv_set("fb_ig_id", chosen["instagram_business_account"]["id"])
+        log.info("Facebook sahifa: %s", chosen.get("name"))
+        try:  # Direct xabarlar kelishi uchun ilovani sahifaga obuna qilamiz
+            r = await _http.post(f"{FB_GRAPH}/{chosen['id']}/subscribed_apps",
+                                 params={"subscribed_fields": "messages,feed", "access_token": chosen["access_token"]})
+            log.info("subscribed_apps: %s %s", r.status_code, r.text[:200])
+        except Exception as e:
+            log.warning("subscribed_apps xatosi: %s", e)
+        return chosen.get("name")
+    log.warning("Sahifalar topilmadi (%d ta), foydalanuvchi kaliti bilan ishlaymiz", len(pages))
+    return None
+
+
 async def me():
+    if fb_mode():
+        page = None
+        try:
+            page = await _setup_fb()
+        except Exception as e:
+            log.warning("me/accounts xatosi: %s", e)
+        res = await _get(ig_id(), fields="id,username")
+        res["page"] = page
+        return res
     return await _get("me", fields="user_id,username")
 
 
 async def list_media(limit=25):
-    data = await _get("me/media", fields="id,caption,media_type,media_url,permalink,timestamp", limit=limit)
+    data = await _get(f"{ig_id()}/media", fields="id,caption,media_type,media_url,permalink,timestamp", limit=limit)
     return data.get("data", [])
 
 
@@ -87,7 +157,7 @@ async def private_reply(comment_id: str, text: str):
     """Komment yozgan odamga Direct'ga xabar (har bir kommentga 1 marta, 7 kun ichida)."""
     if config.DRY_RUN:
         return {"dry_run": True}
-    res = await _post("me/messages", json_body={"recipient": {"comment_id": comment_id}, "message": {"text": text}})
+    res = await _post(msg_path(), json_body={"recipient": {"comment_id": comment_id}, "message": {"text": text}})
     if res.get("message_id"):
         db.mark_sent(res["message_id"])
     return res
@@ -96,7 +166,7 @@ async def private_reply(comment_id: str, text: str):
 async def send_dm(igsid: str, text: str):
     if config.DRY_RUN:
         return {"dry_run": True}
-    res = await _post("me/messages", json_body={"recipient": {"id": igsid}, "message": {"text": text}})
+    res = await _post(msg_path(), json_body={"recipient": {"id": igsid}, "message": {"text": text}})
     if res.get("message_id"):
         db.mark_sent(res["message_id"])
     return res
@@ -104,12 +174,14 @@ async def send_dm(igsid: str, text: str):
 
 async def refresh_token_if_needed():
     """Uzoq muddatli token 60 kun yashaydi. Har 7 kunda yangilaymiz."""
+    if fb_mode():
+        return  # sahifa kaliti muddatsiz; Facebook kalitini bu yo'l bilan yangilab bo'lmaydi
     last = db.kv_get("ig_token_refreshed", 0)
     if time.time() - last < 7 * 86400:
         return
     r = await _http.get(
         "https://graph.instagram.com/refresh_access_token",
-        params={"grant_type": "ig_refresh_token", "access_token": token()},
+        params={"grant_type": "ig_refresh_token", "access_token": user_token()},
     )
     if r.status_code == 200 and r.json().get("access_token"):
         db.kv_set("ig_token", r.json()["access_token"])
