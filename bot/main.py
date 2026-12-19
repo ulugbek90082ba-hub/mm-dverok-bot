@@ -230,6 +230,7 @@ async def answer_dm(sender: str, msgs: list[dict]):
         if res["skip"] or not res["reply"].strip():
             return
         await ig.send_dm(sender, res["reply"])
+        log.info("Direct javob yuborildi: @%s", username)
         db.add_history(thread, "assistant", res["reply"])
         await _report("Direct", username, text, res, m, time.time() - t0)
     except Exception as e:

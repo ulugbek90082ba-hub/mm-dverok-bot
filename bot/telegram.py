@@ -93,7 +93,14 @@ async def send(text: str, chat_id: str | None = None, buttons: list[list[tuple[s
             if buttons and i == len(parts) - 1:
                 payload["reply_markup"] = {"inline_keyboard": [
                     [{"text": t, "callback_data": d} for t, d in row] for row in buttons]}
-            await _call("sendMessage", **payload)
+            res = await _call("sendMessage", **payload)
+            if not res.get("ok"):
+                log.error("Telegram rad etdi: %s", str(res)[:300])
+                if "reply_markup" not in payload:
+                    await asyncio.sleep(1)
+                    res = await _call("sendMessage", **payload)
+                    if not res.get("ok"):
+                        log.error("Telegram qayta urinishda ham rad etdi: %s", str(res)[:300])
     except Exception as e:
         log.error("Telegramga yuborilmadi: %s", e)
 
