@@ -79,7 +79,8 @@ async def ensure_analyzed(media_id: str, notify=True) -> dict | None:
             await telegram.send(
                 "🎬 Yangi video tahlil qilindi\n"
                 f"{m.get('permalink', '')}\n\n{analysis[:3000]}\n\n"
-                "Xato bo'lsa, /qonun buyrug'i bilan to'g'rilang."
+                "Xato bo'lsa, /qonun buyrug'i bilan to'g'rilang.",
+                buttons=[[("📣 Doimiy mijozlarga yuborish", f"igpush:{media_id}")]],
             )
         return db.get_media(media_id)
 

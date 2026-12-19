@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, db, eslatma, ig
+from . import config, crm, db, eslatma, ig
 
 log = logging.getLogger("telegram")
 TZ = timezone(timedelta(hours=5))
@@ -28,6 +28,8 @@ COMMANDS = [
     ("davom", "Botni yoqish"),
     ("holat", "Bot holati"),
     ("ishlar", "Ishlar rejasi (bajarilganini belgilash)"),
+    ("mijozlar", "Doimiy mijozlar bazasi"),
+    ("aksiya", "Aksiya xabarini barcha mijozlarga yuborish"),
     ("qosh", "Rejaga yangi ish qo'shish"),
     ("eslatma", "Eslatma qo'yish: /eslatma 2026-12-25 10:00 matn"),
 ]
@@ -39,6 +41,12 @@ HELP = """🤖 MM DVEROK bot paneli
 👥 /lidlar — oxirgi 20 ta suhbat
 📞 /raqamlar — telefon qoldirganlar
 📊 /hisobot — bugungi hisobot
+
+👥 DOIMIY MIJOZLAR
+Kontaktni "Ism qlent tuman mahsulot 15.03" deb saqlang va botga ulashing (📎 → Kontakt)
+/mijozlar — ro'yxat, /mijoz <raqam> — bitta mijoz
+/tk <raqam> 15.03 — tug'ilgan kunini yozish, /mijozochir <raqam>
+/aksiya <matn> — barcha mijozlarga aksiya xabari
 
 📋 /ishlar — ishlar rejasi, ✅ tugma bilan belgilaysiz
 ➕ /qosh <matn> — rejaga yangi ish
@@ -273,7 +281,7 @@ async def _handle(text: str, chat_id: str):
     # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
     _w = t.split(" ")[0].lower()
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
-                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar"}:
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar"}:
         t = "/" + t
     if not t.startswith("/"):
         await test_reply(t, chat_id)
@@ -285,7 +293,7 @@ async def _handle(text: str, chat_id: str):
         await send(HELP, chat_id, buttons=[
             [("📚 Baza", "baza"), ("🎬 Videolar", "videolar")],
             [("👥 Lidlar", "lidlar"), ("📞 Raqamlar", "raqamlar")],
-            [("📋 Ishlar rejasi", "ishlar")],
+            [("📋 Ishlar rejasi", "ishlar"), ("👥 Mijozlar", "mijozlar")],
             [("📊 Hisobot", "hisobot"), ("ℹ️ Holat", "holat")]])
     elif cmd == "/baza":
         await send("📚 Bilimlar bazasi. Bo'limni tanlang:", chat_id, buttons=kb_menu())
@@ -319,6 +327,35 @@ async def _handle(text: str, chat_id: str):
     elif cmd == "/davom":
         db.kv_set("paused", False)
         await send("▶️ Bot yana ishlayapti.", chat_id)
+    elif cmd == "/mijozlar":
+        ms = crm.barchasi()
+        if not ms:
+            await send("Hali doimiy mijoz yo'q. Kontaktni 'Ism qlent tuman mahsulot' deb saqlab, botga ulashing.", chat_id)
+        else:
+            lines = [f"👥 Doimiy mijozlar: {len(ms)} ta\n"]
+            for m in ms[:60]:
+                tug = f" 🎂{m['tugilgan'][3:]}.{m['tugilgan'][:2]}" if m.get("tugilgan") else ""
+                lines.append(f"{m['id']}. {m['ism']} — {m.get('tuman') or '-'}, {m.get('mahsulot') or '-'}{tug}")
+            lines.append("\nBitta mijoz: /mijoz <raqam>")
+            await send("\n".join(lines), chat_id)
+    elif cmd == "/mijoz" and arg.isdigit():
+        m = crm.bitta(int(arg))
+        await send(crm.karta(m) if m else "Bunday mijoz yo'q", chat_id)
+    elif cmd == "/mijozochir" and arg.isdigit():
+        crm.ochir(int(arg))
+        await send("🗑 O'chirildi", chat_id)
+    elif cmd == "/tk":
+        p = arg.split()
+        if len(p) == 2 and p[0].isdigit() and crm.tug_qoy(int(p[0]), p[1]):
+            await send(f"🎂 Yozildi. O'sha kuni soat 10:00 da tabrik tayyor bo'ladi.", chat_id)
+        else:
+            await send("Shunday yozing: /tk 5 15.03  (5 — mijoz raqami)", chat_id)
+    elif cmd == "/aksiya" and arg:
+        db.kv_set("push_pending", {"turi": "aksiya", "q": f"Aksiya: {arg}"})
+        await send(f"📣 Aksiya matni:\n{arg}\n\n{len(crm.barchasi())} ta mijozga har biriga shaxsiy xabar yuboraymi?",
+                   chat_id, buttons=[[("✅ Ha, yubor", "push_ok"), ("❌ Yo'q", "push_no")]])
+    elif cmd == "/ulash":
+        await send("Bu buyruqni YouTube guruhining ichida yozing.", chat_id)
     elif cmd == "/ishlar":
         text, buttons = eslatma.ishlar_text()
         await send(text, chat_id, buttons=buttons)
@@ -379,6 +416,37 @@ async def _handle_callback(data: str, chat_id: str):
         await send("⏳ Qayta tahlil qilinyapti...", chat_id)
         await media.ensure_analyzed(mid, notify=False)
         await show_video(mid, chat_id)
+    elif data == "crm_add":
+        c = db.kv_get("crm_pending") or {}
+        if not c:
+            await send("Kontakt topilmadi, qaytadan ulashing.", chat_id)
+            return
+        p = crm.parse(c["nom"])
+        i, _ = crm.qosh(p["ism"], c["tel"], p["tuman"], p["mahsulot"], p["tugilgan"])
+        await send("✅ Qo'shildi\n" + crm.karta(crm.bitta(i)), chat_id)
+    elif data.startswith("crm_ok:"):
+        crm.touched(int(data[7:]))
+        await send("✅ Belgilandi. Keyingi oylik xabar 30 kundan keyin.", chat_id)
+    elif data.startswith("igpush:"):
+        mid = data[7:]
+        m = db.get_media(mid) or {}
+        db.kv_set("push_pending", {"turi": "aksiya",
+                                   "q": f"Yangi Instagram videomiz: {m.get('permalink', '')}\n"
+                                        f"Video mazmuni: {(m.get('analysis') or '')[:1500]}"})
+        await send(f"{len(crm.barchasi())} ta doimiy mijozga shu video haqida shaxsiy xabar yuboraymi?",
+                   chat_id, buttons=[[("✅ Ha, yubor", "push_ok"), ("❌ Yo'q", "push_no")]])
+    elif data == "push_ok":
+        p = db.kv_get("push_pending")
+        db.kv_set("push_pending", None)
+        if not p:
+            await send("Yuboriladigan narsa yo'q.", chat_id)
+        else:
+            await send("⏳ Yuborilyapti...", chat_id)
+            n = await crm.hammaga(p["turi"], p["q"], lambda t, buttons=None: send(t, chat_id, buttons=buttons))
+            await send(f"✅ {n} ta mijozga tayyorlandi/yuborildi.", chat_id)
+    elif data == "push_no":
+        db.kv_set("push_pending", None)
+        await send("❌ Bekor qilindi.", chat_id)
     elif data.startswith("ish_ok:"):
         t = eslatma.done_ish(int(data[7:]))
         if t:
@@ -390,8 +458,47 @@ async def _handle_callback(data: str, chat_id: str):
     elif data.startswith("esl_snz:"):
         eslatma.snooze(int(data[8:]))
         await send("⏰ Xo'p, 1 soatdan keyin yana eslataman.", chat_id)
-    elif data in ("lidlar", "raqamlar", "hisobot", "holat", "ishlar"):
+    elif data in ("lidlar", "raqamlar", "hisobot", "holat", "ishlar", "mijozlar"):
         await _handle("/" + data, chat_id)
+
+
+async def _kontakt(c: dict, chat_id: str):
+    nom = " ".join(x for x in (c.get("first_name"), c.get("last_name")) if x)
+    if not crm.is_mijoz_nomi(nom):
+        await send(f"Kontakt: {nom}\nDoimiy mijoz bazasiga qo'shish uchun nomida 'qlent' so'zi bo'lsin.\n"
+                   f"Masalan: Ulugbek oga qlent gurlan akfa 15.03", chat_id,
+                   buttons=[[("➕ Baribir qo'shish", "crm_add")]])
+        db.kv_set("crm_pending", {"tel": c.get("phone_number", ""), "nom": nom})
+        return
+    p = crm.parse(nom)
+    i, yangi = crm.qosh(p["ism"], c.get("phone_number", ""), p["tuman"], p["mahsulot"], p["tugilgan"],
+                        tg_id=str(c.get("user_id") or ""))
+    m = crm.bitta(i)
+    tug = "" if m.get("tugilgan") else f"\n\n🎂 Tug'ilgan kunini bilsangiz: /tk {i} 15.03"
+    await send(("✅ Doimiy mijozlar bazasiga qo'shildi\n" if yangi else "🔄 Mijoz yangilandi\n")
+               + crm.karta(m) + tug, chat_id)
+
+
+async def _guruh(msg: dict, chat_id: str) -> bool:
+    """YouTube guruhi: /ulash bilan ulanadi; yangi YouTube havola kelsa egasidan so'raydi."""
+    typ = msg.get("chat", {}).get("type")
+    if typ not in ("group", "supergroup", "channel"):
+        return False
+    text = msg.get("text") or msg.get("caption") or ""
+    frm = str((msg.get("from") or {}).get("id", ""))
+    if text.split("@")[0].strip().lower() == "/ulash" and (frm == config.TELEGRAM_CHAT_ID or typ == "channel"):
+        db.kv_set("yt_group", chat_id)
+        await send("✅ Bu guruh ulandi. Endi bu yerga YouTube video tashlasangiz, bot mijozlarga yuborishni taklif qiladi.", chat_id)
+        return True
+    if chat_id != db.kv_get("yt_group"):
+        return True
+    m = re.search(r"https?://(?:www\.|m\.)?(?:youtube\.com|youtu\.be)/\S+", text)
+    if m:
+        db.kv_set("push_pending", {"turi": "youtube", "q": f"Video havolasi: {m.group(0)}\nGuruhdagi izoh: {text[:800]}"})
+        await send(f"🎬 YouTube guruhida yangi video:\n{m.group(0)}\n\n{len(crm.barchasi())} ta doimiy mijozga "
+                   f"har biriga shaxsiy xabar yuboraymi?",
+                   buttons=[[("✅ Ha, yubor", "push_ok"), ("❌ Yo'q", "push_no")]])
+    return True
 
 
 async def commands_forever():
@@ -416,8 +523,10 @@ async def commands_forever():
                     offset = u["update_id"] + 1
                     db.kv_set("tg_offset", offset)
                     cb = u.get("callback_query")
-                    msg = u.get("message") or (cb or {}).get("message") or {}
+                    msg = u.get("message") or u.get("channel_post") or (cb or {}).get("message") or {}
                     chat_id = str(msg.get("chat", {}).get("id", ""))
+                    if not cb and await _guruh(msg, chat_id):
+                        continue
                     if not config.TELEGRAM_CHAT_ID:
                         await send(f"Sizning chat ID: {chat_id}\nUni serverdagi TELEGRAM_CHAT_ID ga yozing.", chat_id)
                         continue
@@ -426,6 +535,8 @@ async def commands_forever():
                     if cb:
                         await _call("answerCallbackQuery", callback_query_id=cb["id"])
                         asyncio.create_task(_handle_callback(cb.get("data", ""), chat_id))
+                    elif msg.get("contact"):
+                        asyncio.create_task(_kontakt(msg["contact"], chat_id))
                     elif msg.get("text"):
                         asyncio.create_task(_handle(msg["text"], chat_id))
             except Exception as e:
