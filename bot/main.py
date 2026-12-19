@@ -58,6 +58,7 @@ async def startup():
         log.error("Instagramga ulanib bo'lmadi: %s", e)
         await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi ({ig.token_info()}): {e}")
     _spawn(_auto_webhooks())
+    _spawn(_resend_missed())
     _spawn(media.poll_new_media_forever())
     _spawn(telegram.commands_forever())
     _spawn(telegram.evening_report_forever())
@@ -235,7 +236,40 @@ async def answer_dm(sender: str, msgs: list[dict]):
         await _report("Direct", username, text, res, m, time.time() - t0)
     except Exception as e:
         log.exception("Direct xatosi: %s", e)
-        await telegram.send(f"⚠️ Direct'ga javob berib bo'lmadi ({sender}): {text}\nXato: {e}")
+        ok = await _fallback_dm(sender)
+        await telegram.send(
+            f"⚠️ Direct'da muammo bo'ldi ({sender}): {text}\nXato: {e}\n"
+            + ("✅ Mijozga qisqa zaxira javob yuborildi, u javobsiz qolmadi." if ok
+               else "❌ Zaxira javob ham ketmadi — qo'lda yozing."))
+
+
+FALLBACK = ("Assalomu alaykum! Yozganingiz uchun rahmat 🙏 Ustamiz o'zi qo'ng'iroq qilib, hammasini "
+            "tushuntirib beradi va bepul o'lchab beradi. Raqamingizni va qaysi tumandan ekaningizni "
+            "yozib qoldiring. Tel: {phone}")
+
+
+async def _fallback_dm(sender: str) -> bool:
+    """Asosiy javob ketmasa, mijoz javobsiz qolmasin: qisqa zaxira xabar."""
+    try:
+        await ig.send_dm(sender, FALLBACK.format(phone=config.PHONE))
+        db.add_history(f"dm:{sender}", "assistant", FALLBACK.format(phone=config.PHONE))
+        return True
+    except Exception as e:
+        log.exception("Zaxira javob ham ketmadi: %s", e)
+        return False
+
+
+async def _resend_missed():
+    """Oldin javobsiz qolgan mijozlarga bir marta zaxira javob."""
+    await asyncio.sleep(20)
+    for sid in ["1194239150227678"]:
+        key = f"missed_done:{sid}"
+        if db.kv_get(key) or ig.dry_run():
+            continue
+        ok = await _fallback_dm(sid)
+        db.kv_set(key, 1)
+        await telegram.send(f"{'✅' if ok else '❌'} Javobsiz qolgan mijozga ({sid}) "
+                            f"{'javob yuborildi' if ok else 'javob ketmadi, qo`lda yozing'}.")
 
 
 async def _report(channel, username, question, res, m, secs, extra=""):
