@@ -27,3 +27,14 @@
 - Windsor orqali soatlik tekshiruv o'chirildi (trig_01Bw5aKXeGwU1r6GK8jmj7NH, enabled=false).
 - Qolgan: IG_APP_SECRET (imzo tekshiruvi uchun, Chrome'da eski FB paroli saqlangan), Telegram token /revoke, repo Private.
 - Tekshirish kerak: Direct javobidan keyin Telegram hisoboti kelmadi (b5d7d3a da log qo'shildi).
+
+## 2026-12-20 (tun)
+- Targetolog tahlili (IG statistika): 1–9 dek 73 obunachi / ~31k ko'rish; 10–18 dek 630 obunachi / ~130k ko'rish.
+  2 mln so'm ÷ ~560 qo'shimcha obunachi ≈ 3 600 so'm/obunachi. Profil havolasi bosish atigi 7. Direct soni: /tahlil kutilmoqda.
+- Foyda: oyna-rom ~20% (~300k/buyurtma), MDF ~10% (~150k). Reklama faqat oyna-rom va temir eshikka. Chegara: 1 lid ≤10–15k so'm.
+- Qarz: jami ~1,8 mlrd so'm, oylik to'lov ~70 mln, hammasi FIRMA nomida. Bankka restrukturizatsiya arizasi namunasi berildi.
+  Kreditlar ro'yxati (bank/qoldiq/oylik/foiz) va oylik savdo — egasi DUSHANBA yuboradi.
+- Ad account 989339790320757: MasterCard ···· 3927 ulandi (USD), umumiy limit 100 $ qo'yildi.
+- Keyingi: targetolog tugagach (≈20 dek) mm.dverok'ni Mshop'dan o'z sahifasiga ("Mm Dverok Sifatni Qadirlovchilar Uchun") ulash,
+  keyin 2 ta "Yozish" (messages) reklama: temir eshik DgiHP6aIxYD + oyna-rom DgmhItkIeme, Xorazm, 25–60, 5 $/kun. "ha" olmasdan yoqilmaydi.
+- Bot: Direct ≤600 belgi + bo'laklab yuborish, zaxira javob, raqam+tuman so'rash, buyruqlar / siz ham ishlaydi, /tahlil.
