@@ -500,6 +500,17 @@ async def _guruh(msg: dict, chat_id: str) -> bool:
     if chat_id != db.kv_get("yt_group"):
         return True
     m = re.search(r"https?://(?:www\.|m\.)?(?:youtube\.com|youtu\.be)/\S+", text)
+    if not m and (msg.get("video") or msg.get("animation")):
+        # kanalga video yuklansa: ochiq kanal bo'lsa t.me havola
+        un = msg.get("chat", {}).get("username")
+        link = f"https://t.me/{un}/{msg.get('message_id')}" if un else ""
+        db.kv_set("push_pending", {"turi": "youtube",
+                                   "q": f"Video havolasi: {link or '(havola yoq, kanalimizga taklif qil)'}\n"
+                                        f"Video izohi: {text[:800]}"})
+        await send(f"🎬 Kanalga yangi video tashlandi:\n{text[:300]}\n{link}\n\n{len(crm.barchasi())} ta doimiy "
+                   f"mijozga har biriga shaxsiy xabar yuboraymi?",
+                   buttons=[[("✅ Ha, yubor", "push_ok"), ("❌ Yo'q", "push_no")]])
+        return True
     if m:
         db.kv_set("push_pending", {"turi": "youtube", "q": f"Video havolasi: {m.group(0)}\nGuruhdagi izoh: {text[:800]}"})
         await send(f"🎬 YouTube guruhida yangi video:\n{m.group(0)}\n\n{len(crm.barchasi())} ta doimiy mijozga "
