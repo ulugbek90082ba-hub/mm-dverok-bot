@@ -17,3 +17,13 @@
    comments + messages ga obuna.
 7. Privacy URL: https://mm-dverok-bot.onrender.com/privacy, ilovani Live rejimga o'tkazish.
 8. Oxirida: Telegram tokenini /revoke qilib yangilash, GitHub repo'ni Private qilish.
+
+## 2026-12-19 kechqurun: bot to'liq ishga tushdi
+- Kalit: Facebook turidagi (EAA...), bot o'zi graph.facebook.com ga o'tadi (bot/ig.py, fb_mode).
+- Webhook: Meta ilovasida qo'lda ulandi (verify so'zi "mmdverok2026"), comments + messages yoqildi, mm.dverok uchun "Подписка на Webhooks" Вкл.
+- Ilova e'lon qilindi (Опубликовано) — shundan keyin Direct ham kela boshladi.
+- Rejim Telegram'dan: /jonli (haqiqiy), /sinovrejim. Hozir: jonli.
+- Narx qonuni: faqat bitta "...dan boshlanadi" narx.
+- Windsor orqali soatlik tekshiruv o'chirildi (trig_01Bw5aKXeGwU1r6GK8jmj7NH, enabled=false).
+- Qolgan: IG_APP_SECRET (imzo tekshiruvi uchun, Chrome'da eski FB paroli saqlangan), Telegram token /revoke, repo Private.
+- Tekshirish kerak: Direct javobidan keyin Telegram hisoboti kelmadi (b5d7d3a da log qo'shildi).
