@@ -237,3 +237,40 @@ async def subscribe_webhooks() -> str:
     if r.status_code >= 400:
         raise IGError(f"webhook obunasi: {r.status_code} {r.text[:300]}")
     return "ok"
+
+
+async def conversations_since(since_ts: float, max_pages: int = 30) -> dict:
+    """Direct suhbatlarini sanaydi: since_ts dan keyin yangilangan va yangi boshlangan."""
+    from datetime import datetime
+    def ts(x):
+        return datetime.strptime(x[:19], "%Y-%m-%dT%H:%M:%S").timestamp()
+    paths = [f"{ig_id()}/conversations", "me/conversations"]
+    last_err = None
+    for path in paths:
+        try:
+            params = {"platform": "instagram", "limit": 50,
+                      "fields": "updated_time,messages.limit(100){created_time,from}"}
+            updated, new, own = 0, 0, ig_id()
+            page = 0
+            data = await _get(path, **params)
+            while True:
+                stop = False
+                for c in data.get("data", []):
+                    if ts(c["updated_time"]) < since_ts:
+                        stop = True
+                        break
+                    updated += 1
+                    msgs = (c.get("messages") or {}).get("data", [])
+                    if msgs and len(msgs) < 100 and ts(msgs[-1]["created_time"]) >= since_ts:
+                        new += 1
+                page += 1
+                nxt = (data.get("paging") or {}).get("next")
+                if stop or not nxt or page >= max_pages:
+                    break
+                r = await _http.get(nxt)
+                _check(r, "conversations")
+                data = r.json()
+            return {"updated": updated, "new": new}
+        except IGError as e:
+            last_err = e
+    raise last_err

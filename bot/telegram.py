@@ -306,6 +306,16 @@ async def _handle(text: str, chat_id: str):
     elif cmd == "/davom":
         db.kv_set("paused", False)
         await send("▶️ Bot yana ishlayapti.", chat_id)
+    elif cmd == "/tahlil":
+        # /tahlil 2026-12-10  -> shu sanadan beri Direct suhbatlari
+        try:
+            since = datetime.strptime(arg or "2026-12-10", "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
+            r = await ig.conversations_since(since)
+            await send(f"📊 {arg or '2026-12-10'} dan beri Direct:\n"
+                       f"• Yangi boshlangan suhbatlar: {r['new']}\n"
+                       f"• Jami faol suhbatlar: {r['updated']}", chat_id)
+        except Exception as e:
+            await send(f"⚠️ Direct'ni sanab bo'lmadi: {e}", chat_id)
     elif cmd == "/jonli":
         db.kv_set("dry_run", False)
         await send("🟢 Haqiqiy rejim yoqildi: bot mijozlarga Instagram'da o'zi javob yozadi.\n"
