@@ -7,7 +7,7 @@ import time
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 
-from . import brain, config, db, ig, media, telegram
+from . import brain, config, db, eslatma, ig, media, telegram
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # so'rov URL'larida token bor, log'ga chiqmasin
@@ -62,6 +62,7 @@ async def startup():
     _spawn(media.poll_new_media_forever())
     _spawn(telegram.commands_forever())
     _spawn(telegram.evening_report_forever())
+    _spawn(eslatma.forever(telegram.send))
     await telegram.send("✅ MM DVEROK bot ishga tushdi. /yordam — buyruqlar.")
 
 

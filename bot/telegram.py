@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, db, ig
+from . import config, db, eslatma, ig
 
 log = logging.getLogger("telegram")
 TZ = timezone(timedelta(hours=5))
@@ -27,6 +27,9 @@ COMMANDS = [
     ("pauza", "Botni to'xtatish"),
     ("davom", "Botni yoqish"),
     ("holat", "Bot holati"),
+    ("ishlar", "Ishlar rejasi (bajarilganini belgilash)"),
+    ("qosh", "Rejaga yangi ish qo'shish"),
+    ("eslatma", "Eslatma qo'yish: /eslatma 2026-12-25 10:00 matn"),
 ]
 
 HELP = """🤖 MM DVEROK bot paneli
@@ -36,6 +39,10 @@ HELP = """🤖 MM DVEROK bot paneli
 👥 /lidlar — oxirgi 20 ta suhbat
 📞 /raqamlar — telefon qoldirganlar
 📊 /hisobot — bugungi hisobot
+
+📋 /ishlar — ishlar rejasi, ✅ tugma bilan belgilaysiz
+➕ /qosh <matn> — rejaga yangi ish
+⏰ /eslatma 2026-12-25 10:00 <matn> — eslatma qo'yish
 
 ✍️ /qonun <matn> — yangi o'zgarmas qonun qo'shish
    Masalan: /qonun Thermo 70 narxi 1 kv.m 2 500 000 so'm
@@ -266,7 +273,7 @@ async def _handle(text: str, chat_id: str):
     # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
     _w = t.split(" ")[0].lower()
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
-                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar"}:
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar"}:
         t = "/" + t
     if not t.startswith("/"):
         await test_reply(t, chat_id)
@@ -311,6 +318,20 @@ async def _handle(text: str, chat_id: str):
     elif cmd == "/davom":
         db.kv_set("paused", False)
         await send("▶️ Bot yana ishlayapti.", chat_id)
+    elif cmd == "/ishlar":
+        text, buttons = eslatma.ishlar_text()
+        await send(text, chat_id, buttons=buttons)
+    elif cmd == "/qosh" and arg:
+        n = eslatma.add_ish(arg)
+        await send(f"➕ Rejaga qo'shildi: {n}. {arg}", chat_id)
+    elif cmd == "/eslatma":
+        try:
+            d, tm, txt = arg.split(" ", 2)
+            ts = datetime.strptime(f"{d} {tm}", "%Y-%m-%d %H:%M").replace(tzinfo=TZ).timestamp()
+            eslatma.add_eslatma(ts, txt)
+            await send(f"⏰ Eslatma qo'yildi: {d} {tm} — {txt}", chat_id)
+        except Exception:
+            await send("Shunday yozing: /eslatma 2026-12-25 10:00 Bankka borish", chat_id)
     elif cmd == "/tahlil":
         # /tahlil 2026-12-10  -> shu sanadan beri Direct suhbatlari
         try:
@@ -357,6 +378,17 @@ async def _handle_callback(data: str, chat_id: str):
         await send("⏳ Qayta tahlil qilinyapti...", chat_id)
         await media.ensure_analyzed(mid, notify=False)
         await show_video(mid, chat_id)
+    elif data.startswith("ish_ok:"):
+        t = eslatma.done_ish(int(data[7:]))
+        if t:
+            await send(f"✅ Barakalla! Bajarildi: {t}", chat_id)
+        text, buttons = eslatma.ishlar_text()
+        await send(text, chat_id, buttons=buttons)
+    elif data.startswith("esl_ok:"):
+        await send("✅ Barakalla!", chat_id)
+    elif data.startswith("esl_snz:"):
+        eslatma.snooze(int(data[8:]))
+        await send("⏰ Xo'p, 1 soatdan keyin yana eslataman.", chat_id)
     elif data in ("lidlar", "raqamlar", "hisobot", "holat"):
         await _handle("/" + data, chat_id)
 
