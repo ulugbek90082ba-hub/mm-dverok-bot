@@ -44,6 +44,8 @@ def ig_id() -> str:
 
 
 def msg_path() -> str:
+    if db.kv_get("msg_path_ok"):
+        return db.kv_get("msg_path_ok")
     if fb_mode():
         return f"{db.kv_get('fb_page_id') or 'me'}/messages"
     return "me/messages"
@@ -159,11 +161,30 @@ async def reply_comment(comment_id: str, text: str):
     return await _post(f"{comment_id}/replies", message=text)
 
 
+async def _send_message(body: dict):
+    """Direct yuborish. Facebook kalitida sahifa topilmasa, boshqa yo'llarni ham sinaymiz."""
+    paths = [msg_path()]
+    if fb_mode():
+        alt = f"{ig_id()}/messages"
+        if alt not in paths:
+            paths.append(alt)
+    last = None
+    for p in paths:
+        try:
+            res = await _post(p, json_body=body)
+            if p != paths[0]:
+                db.kv_set("msg_path_ok", p)
+            return res
+        except IGError as e:
+            last = e
+    raise last
+
+
 async def private_reply(comment_id: str, text: str):
     """Komment yozgan odamga Direct'ga xabar (har bir kommentga 1 marta, 7 kun ichida)."""
     if dry_run():
         return {"dry_run": True}
-    res = await _post(msg_path(), json_body={"recipient": {"comment_id": comment_id}, "message": {"text": text}})
+    res = await _send_message({"recipient": {"comment_id": comment_id}, "message": {"text": text}})
     if res.get("message_id"):
         db.mark_sent(res["message_id"])
     return res
@@ -172,7 +193,7 @@ async def private_reply(comment_id: str, text: str):
 async def send_dm(igsid: str, text: str):
     if dry_run():
         return {"dry_run": True}
-    res = await _post(msg_path(), json_body={"recipient": {"id": igsid}, "message": {"text": text}})
+    res = await _send_message({"recipient": {"id": igsid}, "message": {"text": text}})
     if res.get("message_id"):
         db.mark_sent(res["message_id"])
     return res
