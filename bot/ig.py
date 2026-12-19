@@ -180,10 +180,32 @@ async def _send_message(body: dict):
     raise last
 
 
+LIMIT = 950  # Instagram 1000 belgidan uzun xabarni qabul qilmaydi
+
+
+def _split(text: str, n: int = LIMIT) -> list[str]:
+    """Uzun matnni gap/qator chegarasida bo'laklarga bo'ladi."""
+    text = text.strip()
+    parts = []
+    while len(text) > n:
+        cut = max(text.rfind("\n", 0, n), text.rfind(". ", 0, n), text.rfind("! ", 0, n), text.rfind("? ", 0, n))
+        if cut < n // 2:
+            cut = text.rfind(" ", 0, n)
+        if cut <= 0:
+            cut = n - 1
+        parts.append(text[:cut + 1].strip())
+        text = text[cut + 1:].strip()
+    if text:
+        parts.append(text)
+    return parts
+
+
 async def private_reply(comment_id: str, text: str):
     """Komment yozgan odamga Direct'ga xabar (har bir kommentga 1 marta, 7 kun ichida)."""
     if dry_run():
         return {"dry_run": True}
+    # komment uchun faqat 1 ta xabar ruxsat: uzun bo'lsa qisqartiramiz
+    text = _split(text)[0] if len(text) > LIMIT else text
     res = await _send_message({"recipient": {"comment_id": comment_id}, "message": {"text": text}})
     if res.get("message_id"):
         db.mark_sent(res["message_id"])
@@ -193,9 +215,11 @@ async def private_reply(comment_id: str, text: str):
 async def send_dm(igsid: str, text: str):
     if dry_run():
         return {"dry_run": True}
-    res = await _send_message({"recipient": {"id": igsid}, "message": {"text": text}})
-    if res.get("message_id"):
-        db.mark_sent(res["message_id"])
+    res = {}
+    for part in _split(text):
+        res = await _send_message({"recipient": {"id": igsid}, "message": {"text": part}})
+        if res.get("message_id"):
+            db.mark_sent(res["message_id"])
     return res
 
 
