@@ -52,8 +52,7 @@ async def startup():
         db.kv_set("own_id", str(me.get("user_id") or me.get("id")))
         db.kv_set("own_username", me.get("username"))
         log.info("Instagram: @%s", me.get("username"))
-        await telegram.send(f"🔗 Instagram ulandi: @{me.get('username')} (kalit {ig.token_info()}"
-                            + (f", sahifa: {me['page']}" if me.get("page") else "") + ")")
+        # muvaffaqiyatli ulanishda egani bezovta qilmaymiz (faqat log)
     except Exception as e:
         log.error("Instagramga ulanib bo'lmadi: %s", e)
         await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi ({ig.token_info()}): {e}")
@@ -64,7 +63,13 @@ async def startup():
     _spawn(telegram.evening_report_forever())
     _spawn(eslatma.forever(telegram.send))
     _spawn(crm.kunlik(telegram.send))
-    await telegram.send("✅ MM DVEROK bot ishga tushdi. /yordam — buyruqlar.")
+    # Har yangilanishda xabar yubormaymiz. Faqat bot tez-tez qayta ishga tushsa (nosozlik) ogohlantiramiz.
+    now = time.time()
+    starts = [t for t in (db.kv_get("starts") or []) if now - t < 1800] + [now]
+    db.kv_set("starts", starts)
+    if len(starts) >= 6 and now - (db.kv_get("restart_warn") or 0) > 3600:
+        db.kv_set("restart_warn", now)
+        await telegram.send("⚠️ Bot 30 daqiqada ko'p marta qayta ishga tushdi. Claude'ga ayting.")
 
 
 @app.get("/")
