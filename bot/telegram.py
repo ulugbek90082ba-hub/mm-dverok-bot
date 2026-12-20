@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, crm, db, eslatma, ig
+from . import config, crm, db, eslatma, ig, savdo
 
 log = logging.getLogger("telegram")
 TZ = timezone(timedelta(hours=5))
@@ -16,6 +16,7 @@ KB_PATH = os.path.join(os.path.dirname(__file__), "kb.md")
 
 COMMANDS = [
     ("menu", "Asosiy menyu"),
+    ("savdo", "Savdo qo'llanmasi: skript, aksiya, maslahatlar"),
     ("baza", "Bilimlar bazasi (mahsulotlar bo'yicha)"),
     ("videolar", "Tahlil qilingan videolar"),
     ("lidlar", "Oxirgi lidlar"),
@@ -36,6 +37,7 @@ COMMANDS = [
 
 HELP = """🤖 MM DVEROK bot paneli
 
+📘 /savdo — savdoni kuchaytirish qo'llanmasi (skript, aksiya, maslahatlar)
 📚 /baza — bilimlar bazasi: har bir mahsulot bo'yicha hamma ma'lumot
 🎬 /videolar — bot tahlil qilgan videolar
 👥 /lidlar — oxirgi 20 ta suhbat
@@ -281,7 +283,7 @@ async def _handle(text: str, chat_id: str):
     # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
     _w = t.split(" ")[0].lower()
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
-                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar"}:
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo"}:
         t = "/" + t
     if not t.startswith("/"):
         await test_reply(t, chat_id)
@@ -291,10 +293,13 @@ async def _handle(text: str, chat_id: str):
     arg = arg.strip()
     if cmd in ("/start", "/menu", "/help", "/yordam"):
         await send(HELP, chat_id, buttons=[
+            [("📘 Savdo qo'llanmasi", "savdo")],
             [("📚 Baza", "baza"), ("🎬 Videolar", "videolar")],
             [("👥 Lidlar", "lidlar"), ("📞 Raqamlar", "raqamlar")],
             [("📋 Ishlar rejasi", "ishlar"), ("👥 Mijozlar", "mijozlar")],
             [("📊 Hisobot", "hisobot"), ("ℹ️ Holat", "holat")]])
+    elif cmd == "/savdo":
+        await send("📘 SAVDO QO'LLANMASI\nBo'limni tanlang:", chat_id, buttons=savdo.menu())
     elif cmd == "/baza":
         await send("📚 Bilimlar bazasi. Bo'limni tanlang:", chat_id, buttons=kb_menu())
     elif cmd == "/videolar":
@@ -400,7 +405,11 @@ async def _handle(text: str, chat_id: str):
 
 async def _handle_callback(data: str, chat_id: str):
     from . import media
-    if data == "baza":
+    if data == "savdo":
+        await send("📘 SAVDO QO'LLANMASI\nBo'limni tanlang:", chat_id, buttons=savdo.menu())
+    elif data.startswith("sv:"):
+        await send(savdo.bolim(data[3:]), chat_id, buttons=[[("⬅️ Qo'llanma", "savdo")]])
+    elif data == "baza":
         await send("📚 Bo'limni tanlang:", chat_id, buttons=kb_menu())
     elif data.startswith("kb:"):
         await show_kb(data[3:], chat_id)

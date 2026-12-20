@@ -5,7 +5,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import db
+from . import db, savdo
 
 log = logging.getLogger("eslatma")
 TZ = timezone(timedelta(hours=5))
@@ -47,6 +47,16 @@ YANGI_ISHLAR_V2 = [
 
 YANGI_ISHLAR_V3 = [
     "Ishonch, Alif va boshqa nasiya kompaniyalari bilan bo'lib to'lash shartnomasini tuzish",
+]
+
+# Savdo qo'llanmasidan kelib chiqqan ishlar (/savdo)
+YANGI_ISHLAR_V4 = [
+    "Bahorgi oldindan buyurtma aksiyasini e'lon qilish (30% → narx qotiriladi)",
+    "Eski mijozlarga tavsiya aksiyasini yuborish (/savdo → Aksiya matnlari)",
+    "20 ta eski mijozdan 'nega bizni tanladingiz?' deb so'rash",
+    "OLX.uz'ga e'lonlar, Google va Yandex xaritaga do'konni qo'shish",
+    "Har kuni lid → o'lchash → buyurtma raqamlarini yozib borish",
+    "Ombordagi turib qolgan tovar ro'yxatini tuzish",
 ]
 
 KUNLIK = ("☀️ Xayrli tong! Bugungi kundalik ishlar:\n"
@@ -200,6 +210,9 @@ async def forever(send):
     if not db.kv_get("ishlar_v3"):
         yangi += YANGI_ISHLAR_V3
         db.kv_set("ishlar_v3", 1)
+    if not db.kv_get("ishlar_v4"):
+        yangi += YANGI_ISHLAR_V4
+        db.kv_set("ishlar_v4", 1)
     if yangi:
         for t in yangi:
             add_ish(t)
@@ -208,6 +221,16 @@ async def forever(send):
             await send("🆕 Yangi ishlar qo'shildi!\n\n" + text, buttons=buttons)
         except Exception as e:
             log.error("Yangi ishlar yuborilmadi: %s", e)
+    if not db.kv_get("savdo_elon_v1"):
+        db.kv_set("savdo_elon_v1", 1)
+        try:
+            await send(savdo.bolim("asosiy"))
+            await send("📘 Botga SAVDO QO'LLANMASI qo'shildi: qo'ng'iroq skripti, e'tirozlarga javob, tayyor aksiya "
+                       "matnlari, nasiya, hamkorlar, bepul kanallar, video rejasi, nazorat raqamlari, bank, kunlik tartib.\n"
+                       "Istalgan vaqt /savdo deb yozing. Har kuni ertalab bitta maslahat ham keladi.",
+                       buttons=savdo.menu())
+        except Exception as e:
+            log.error("Savdo qo'llanmasi e'loni yuborilmadi: %s", e)
     while True:
         try:
             await _qongiroq_tekshir(send)
@@ -228,7 +251,7 @@ async def forever(send):
             if today.hour >= 9 and db.kv_get("kunlik_reja_sent") != key:
                 db.kv_set("kunlik_reja_sent", key)
                 text, buttons = ishlar_text()
-                await send(KUNLIK + "\n" + text, buttons=buttons)
+                await send(KUNLIK + "\n" + savdo.bugungi_maslahat() + "\n\n" + text, buttons=buttons)
         except Exception as e:
             log.exception("Eslatma xatosi: %s", e)
         await asyncio.sleep(30)
