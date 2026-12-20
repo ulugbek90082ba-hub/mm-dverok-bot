@@ -46,3 +46,15 @@
   Keyin ham xato bo'lsa — Windsor'da Facebook'ni qayta ulash.
 - Tayyor sozlamalar: Xorazm region key 3917, 25–60, faqat Instagram, INSTAGRAM_DIRECT, CONVERSATIONS, 500 (=5 $)/kun har biriga.
   Videolar: temir eshik 18135173278810375 (DgiHP6aIxYD), oyna-rom 17969913332981366 (DgmhItkIeme).
+
+## 2026-12-21 (tun, 02:10): target — sabab topildi
+- Windsor Facebook qayta ulandi (ad account 989339790320757 tanlangan), lekin ad set yaratishda xato o'sha: sahifaga ruxsat yo'q.
+- SABAB: sahifa "Mm Dverok Sifatni Qadirlovchilar Uchun" "mm.dverok" BIZNES-PORTFOLIOSIGA tegishli;
+  "Доступ к Странице"da shaxslar ro'yxati bo'sh, ad account portfolioga ulanmagan.
+- QILISH KERAK (business.facebook.com/settings, portfolio mm.dverok):
+  1) Страницы → sahifa → Назначить людей → Ulugbek Saidov → Полный контроль (yoki kamida Реклама).
+  2) Рекламные аккаунты → Добавить → 989339790320757; unda ham Ulugbek Saidov'ga Полный контроль.
+- To'siq: Business Suite ochishda Meta Google orqali shaxsni tasdiqlashni so'radi (u...0@gmail.com);
+  egasi Google parolini eslamaydi; Google "Подтверждение не отправлено" xatosini berdi. Kunduzi qayta urinish
+  yoki "Попробовать другой способ".
+- Windsor'ga kirish: Safari ODDIY rejimda (Частный доступ emas), "Continue with Claude", iCloud pochtaga havola.
