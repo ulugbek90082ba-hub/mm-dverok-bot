@@ -45,6 +45,10 @@ YANGI_ISHLAR_V2 = [
     "Quruvchilar ro'yxatini tuzish va stroy bilan gaplashish",
 ]
 
+YANGI_ISHLAR_V3 = [
+    "Ishonch, Alif va boshqa nasiya kompaniyalari bilan bo'lib to'lash shartnomasini tuzish",
+]
+
 KUNLIK = ("☀️ Xayrli tong! Bugungi kundalik ishlar:\n"
           "1. Bot yig'gan raqamlarga 1 soat ichida qo'ng'iroq (/raqamlar)\n"
           "2. 10 ta eski mijozga qo'ng'iroq: 'tanishingizni olib keling, sovg'a bor'\n"
@@ -189,10 +193,16 @@ async def forever(send):
     """Har 30 soniyada muddati kelgan eslatmalarni, har kuni 09:00 da kunlik rejani yuboradi."""
     seed()
     _qongiroq_seed()
+    yangi = []
     if not db.kv_get("ishlar_v2"):
-        for t in YANGI_ISHLAR_V2:
-            add_ish(t)
+        yangi += YANGI_ISHLAR_V2
         db.kv_set("ishlar_v2", 1)
+    if not db.kv_get("ishlar_v3"):
+        yangi += YANGI_ISHLAR_V3
+        db.kv_set("ishlar_v3", 1)
+    if yangi:
+        for t in yangi:
+            add_ish(t)
         try:
             text, buttons = ishlar_text()
             await send("🆕 Yangi ishlar qo'shildi!\n\n" + text, buttons=buttons)
