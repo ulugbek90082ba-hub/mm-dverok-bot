@@ -221,6 +221,18 @@ async def forever(send):
             await send("🆕 Yangi ishlar qo'shildi!\n\n" + text, buttons=buttons)
         except Exception as e:
             log.error("Yangi ishlar yuborilmadi: %s", e)
+    if not db.kv_get("esl_uygotish_v1"):
+        db.kv_set("esl_uygotish_v1", 1)
+        if time.time() < _parse("2026-12-21 08:00"):
+            add_eslatma(_parse("2026-12-21 08:00"),
+                        "☀️ Xayrli tong, Yashulli! Soat 8:00 — turish vaqti.\n\n"
+                        "Bugungi asosiy ish — TARGET:\n"
+                        "1. Telefonda Gmail (u...0@gmail.com) ochiqmi tekshiring. Yo'q bo'lsa: "
+                        "accounts.google.com/signin/recovery → SMS kod → yangi parol → 'Пароли'ga saqlang.\n"
+                        "2. business.facebook.com → '+ Добавить' → 'Предоставить себе доступ к Страницам' → "
+                        "hamma tugmalarni yoqing → 'Назначить объекты' → Google bilan tasdiqlang.\n"
+                        "3. Claude'ga 'tayyor' deb yozing — u targetni yaratadi.\n\n"
+                        "Yoki tezkor yo'l: Instagram → video → 'Продвигать' (Claude bilan).")
     if not db.kv_get("savdo_elon_v1"):
         db.kv_set("savdo_elon_v1", 1)
         try:
