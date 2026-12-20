@@ -453,6 +453,15 @@ async def _handle_callback(data: str, chat_id: str):
             await send(f"✅ Barakalla! Bajarildi: {t}", chat_id)
         text, buttons = eslatma.ishlar_text()
         await send(text, chat_id, buttons=buttons)
+    elif data.startswith("qng_ok:"):
+        eslatma.qongiroq_holat(int(data[7:]), "sotildi")
+        await send("✅ Barakalla! Sotildi deb belgilandi.", chat_id)
+    elif data.startswith("qng_no:"):
+        eslatma.qongiroq_holat(int(data[7:]), "olmadi")
+        await send("❌ Belgilandi, boshqa eslatmayman.", chat_id)
+    elif data.startswith("qng_wait:"):
+        eslatma.qongiroq_holat(int(data[9:]), "ochiq", kun=2)
+        await send("🤔 Xo'p, 2 kundan keyin yana eslataman.", chat_id)
     elif data.startswith("esl_ok:"):
         await send("✅ Barakalla!", chat_id)
     elif data.startswith("esl_snz:"):

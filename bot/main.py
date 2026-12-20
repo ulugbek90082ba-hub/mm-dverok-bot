@@ -282,6 +282,11 @@ async def _resend_missed():
 async def _report(channel, username, question, res, m, secs, extra=""):
     db.log_lead(channel=channel, username=username, media_id=(m or {}).get("media_id"), question=question,
                 reply=res["reply"], temperature=res["temperature"], phone=res["phone"], note=res["owner_note"])
+    if res["phone"]:
+        try:
+            eslatma.raqam_qosh(res["phone"], username, channel, question)
+        except Exception as e:
+            log.error("Qo'ng'iroq eslatmasi yozilmadi: %s", e)
     icon = {"issiq": "🔥", "iliq": "🙂", "sovuq": "❄️"}.get(res["temperature"], "")
     video = f"\n🎬 Video: {m.get('permalink')}" if m and m.get("permalink") else ""
     phone = f"\n📞 RAQAM: {res['phone']} — qo'ng'iroq qiling!" if res["phone"] else ""

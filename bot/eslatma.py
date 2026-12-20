@@ -1,6 +1,7 @@
 """Egasi uchun ishlar ro'yxati va eslatmalar (Telegram orqali, Toshkent vaqti)."""
 import asyncio
 import logging
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -40,6 +41,70 @@ KUNLIK = ("☀️ Xayrli tong! Bugungi kundalik ishlar:\n"
           "2. 10 ta eski mijozga qo'ng'iroq: 'tanishingizni olib keling, sovg'a bor'\n"
           "3. 2-3 ta usta/prorab bilan gaplashish (5% agent)\n"
           "4. Instagram'ga 1 ta video: o'rnatish, issiq oyna, xursand mijoz\n")
+
+
+# --- Raqam qoldirib, buyurtma bermagan lidlarga qayta qo'ng'iroq eslatmasi ---
+QONGIROQ_KECHIKISH = 48 * 3600   # raqam qoldirgandan 2 kun keyin eslatamiz
+QONGIROQ_MAX = 3                 # tugma bosilmasa, ko'pi bilan 3 marta (har kuni) eslatamiz
+
+db.q("""CREATE TABLE IF NOT EXISTS qongiroq (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT UNIQUE, username TEXT, channel TEXT,
+    question TEXT, ts REAL, due REAL, status TEXT, tries INTEGER DEFAULT 0)""")
+
+
+def _tel(phone: str) -> str:
+    d = re.sub(r"\D", "", phone or "")
+    return d[-9:] if len(d) >= 9 else ""
+
+
+def raqam_qosh(phone: str, username: str, channel: str, question: str, ts: float | None = None):
+    """Lid raqam qoldirganda chaqiriladi. Bir raqam bir marta yoziladi."""
+    tel = _tel(phone)
+    if not tel:
+        return
+    ts = ts or time.time()
+    db.q("INSERT OR IGNORE INTO qongiroq(phone, username, channel, question, ts, due, status) "
+         "VALUES(?,?,?,?,?,?, 'ochiq')", (tel, username, channel, (question or "")[:500], ts,
+                                          ts + QONGIROQ_KECHIKISH))
+
+
+def qongiroq_holat(i: int, status: str, kun: int = 0):
+    if kun:
+        db.q("UPDATE qongiroq SET due=?, tries=0 WHERE id=?", (time.time() + kun * 86400, i))
+    else:
+        db.q("UPDATE qongiroq SET status=? WHERE id=?", (status, i))
+
+
+def _qongiroq_seed():
+    """Birinchi ishga tushishda oxirgi 7 kunda raqam qoldirganlarni ham ro'yxatga olamiz."""
+    if db.kv_get("qongiroq_seed_v1"):
+        return
+    for r in db.leads_since(time.time() - 7 * 86400):
+        if r.get("phone"):
+            raqam_qosh(r["phone"], r.get("username"), r.get("channel"), r.get("question"), r["ts"])
+    db.kv_set("qongiroq_seed_v1", 1)
+
+
+async def _qongiroq_tekshir(send):
+    now_local = datetime.now(TZ)
+    if not 9 <= now_local.hour < 20:
+        return  # kechasi bezovta qilmaymiz
+    rows = db.q("SELECT * FROM qongiroq WHERE status='ochiq' AND due<=? ORDER BY due LIMIT 5", (time.time(),))
+    for r in rows:
+        r = dict(r)
+        kun = max(1, int((time.time() - r["ts"]) // 86400))
+        await send(
+            f"📞 QAYTA QO'NG'IROQ QILING\n"
+            f"@{r['username']} ({r['channel']}) {kun} kun oldin raqam qoldirgan: +998{r['phone']}\n"
+            f"❓ U so'ragan edi: {r['question']}\n\n"
+            "Buyurtma berdimi? Qo'ng'iroq qilib, natijani belgilang:",
+            buttons=[[("✅ Sotildi", f"qng_ok:{r['id']}"), ("❌ Olmadi", f"qng_no:{r['id']}")],
+                     [("🤔 O'ylayapti — 2 kundan keyin", f"qng_wait:{r['id']}")]])
+        tries = r["tries"] + 1
+        if tries >= QONGIROQ_MAX:
+            db.q("UPDATE qongiroq SET tries=?, status='eskirdi' WHERE id=?", (tries, r["id"]))
+        else:
+            db.q("UPDATE qongiroq SET tries=?, due=? WHERE id=?", (tries, time.time() + 86400, r["id"]))
 
 
 def _parse(s: str) -> float:
@@ -114,8 +179,10 @@ def snooze(i: int, minutes: int = 60):
 async def forever(send):
     """Har 30 soniyada muddati kelgan eslatmalarni, har kuni 09:00 da kunlik rejani yuboradi."""
     seed()
+    _qongiroq_seed()
     while True:
         try:
+            await _qongiroq_tekshir(send)
             now = time.time()
             items = db.kv_get("eslatmalar", [])
             changed = False
