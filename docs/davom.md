@@ -58,3 +58,8 @@
   egasi Google parolini eslamaydi; Google "Подтверждение не отправлено" xatosini berdi. Kunduzi qayta urinish
   yoki "Попробовать другой способ".
 - Windsor'ga kirish: Safari ODDIY rejimda (Частный доступ emas), "Continue with Claude", iCloud pochtaga havola.
+- 02:35: FB ilovasida sahifa → Доступ к Странице → "уровень задач" orqali "Ulugbek Saidov"ga ruxsat berishga urinildi.
+  Qidiruvda chiqqan "Ulugbek Saidov" — MASHINA (akfa) rasmli BOSHQA profil (asosiy profil M DVEROK logotipli).
+  Parol tasdiqlash "noto'g'ri parol" berdi (egasi parolni almashtirgan, ehtimol boshqa profilga). To'xtatildi.
+- KEYINGI: (a) business.facebook.com/settings orqali M DVEROK profilga Полный контроль (Google/SMS tasdiq bilan),
+  yoki (b) Instagram ilovasidan "Продвигать" → "Больше сообщений", Xorazm 25–60, 5 $/kun (oddiy yo'l).
