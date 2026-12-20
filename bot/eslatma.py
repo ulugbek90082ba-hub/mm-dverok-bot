@@ -36,6 +36,15 @@ BIR_MARTA = [
                          "Bugun eng katta oylik to'lovli bankka boring."),
 ]
 
+# Egasi 2026-12-20 da qo'shgan ishlar (bir marta qo'shiladi va Telegram'ga yuboriladi)
+YANGI_ISHLAR_V2 = [
+    "Jasur bilan Versal bo'yicha ko'rishish",
+    "Bekzoddan 770 pulni olish",
+    "Imzo'dan shishalarni oldirish",
+    "Banklardan kredit qarzlarini surishtirish",
+    "Quruvchilar ro'yxatini tuzish va stroy bilan gaplashish",
+]
+
 KUNLIK = ("☀️ Xayrli tong! Bugungi kundalik ishlar:\n"
           "1. Bot yig'gan raqamlarga 1 soat ichida qo'ng'iroq (/raqamlar)\n"
           "2. 10 ta eski mijozga qo'ng'iroq: 'tanishingizni olib keling, sovg'a bor'\n"
@@ -180,6 +189,15 @@ async def forever(send):
     """Har 30 soniyada muddati kelgan eslatmalarni, har kuni 09:00 da kunlik rejani yuboradi."""
     seed()
     _qongiroq_seed()
+    if not db.kv_get("ishlar_v2"):
+        for t in YANGI_ISHLAR_V2:
+            add_ish(t)
+        db.kv_set("ishlar_v2", 1)
+        try:
+            text, buttons = ishlar_text()
+            await send("🆕 Yangi ishlar qo'shildi!\n\n" + text, buttons=buttons)
+        except Exception as e:
+            log.error("Yangi ishlar yuborilmadi: %s", e)
     while True:
         try:
             await _qongiroq_tekshir(send)
