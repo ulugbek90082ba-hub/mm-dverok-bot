@@ -68,3 +68,4 @@
 - Sabab: Instagram'da "Разрешить доступ к сообщениям" o'chiq edi (Сообщения и ответы на истории → Папка "Запросы на переписку"). Egasi yoqdi.
 - bot/nazorat.py qo'shildi: har 10 daqiqada Direct tekshiriladi; yopilsa Telegram'ga ogohlantirish;
   oxirgi 24 soatdagi javobsiz lidlarga bot o'zi yozadi, 7 kungacha eskirog'i egasiga ro'yxat bo'ladi. /holat da Direct holati ko'rinadi.
+- Kommentlar ham har 10 daqiqada tekshiriladi (oxirgi ~30 post, 7 kungacha): javobsiz qolganiga bot o'zi javob yozadi, xato bo'lsa 3 martagacha urinadi.

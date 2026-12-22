@@ -337,3 +337,22 @@ async def recent_threads(since_ts: float, max_pages: int = 10) -> list[dict]:
             if err is None or direct_yopiq(e):
                 err = e
     raise err
+
+
+async def recent_comments(pages: int = 3) -> list[dict]:
+    """Oxirgi ~30 ta postning kommentlari (javoblari bilan). Har biriga media_id qo'shiladi."""
+    out = []
+    data = await _get(f"{ig_id()}/media", limit=10, fields=(
+        "id,comments.limit(50){id,text,timestamp,username,from,hidden,"
+        "replies.limit(50){id,text,timestamp,username,from,hidden}}"))
+    for page in range(pages):
+        for m in data.get("data", []):
+            for c in (m.get("comments") or {}).get("data", []):
+                out.append({**c, "media_id": m["id"]})
+        nxt = (data.get("paging") or {}).get("next")
+        if not nxt or page == pages - 1:
+            break
+        r = await _http.get(nxt)
+        _check(r, "comments")
+        data = r.json()
+    return out

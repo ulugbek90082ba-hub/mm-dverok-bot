@@ -63,7 +63,7 @@ async def startup():
     _spawn(telegram.evening_report_forever())
     _spawn(eslatma.forever(telegram.send))
     _spawn(crm.kunlik(telegram.send))
-    _spawn(nazorat.forever(answer_dm, _dm_band))
+    _spawn(nazorat.forever(answer_dm, _dm_band, handle_comment))
     # Har yangilanishda xabar yubormaymiz. Faqat bot tez-tez qayta ishga tushsa (nosozlik) ogohlantiramiz.
     now = time.time()
     starts = [t for t in (db.kv_get("starts") or []) if now - t < 1800] + [now]
@@ -115,17 +115,20 @@ async def receive(request: Request):
 
 # ---------------- KOMMENTLAR ----------------
 async def handle_comment(v: dict, own_id: str):
+    javob_ketdi = False
     try:
         cid = v.get("id")
         frm = v.get("from", {})
         username = frm.get("username", "")
         text = v.get("text", "")
         media_id = (v.get("media") or {}).get("id")
+        if db.kv_get("paused"):
+            return  # "ko'rilgan" deb belgilamaymiz: /davom dan keyin nazorat topib javob beradi
         if not cid or not db.first_time(f"c:{cid}"):
             return
         if str(frm.get("id")) == own_id or username == db.kv_get("own_username"):
             return  # o'zimizning komment
-        if db.kv_get("paused") or not _has_words(text):
+        if not _has_words(text):
             return
         t0 = time.time()
         m = await media.ensure_analyzed(media_id) if media_id else None
@@ -136,6 +139,7 @@ async def handle_comment(v: dict, own_id: str):
         if res["skip"] or not res["reply"].strip():
             return
         await ig.reply_comment(cid, res["reply"])
+        javob_ketdi = True
         db.add_history(thread, "assistant", res["reply"])
         dm_sent = ""
         if config.PRIVATE_REPLY and res["is_lead"] and res["dm_text"].strip():
@@ -150,8 +154,14 @@ async def handle_comment(v: dict, own_id: str):
         await _report("komment", username, text, res, m, time.time() - t0, extra=dm_sent)
     except Exception as e:
         log.exception("Komment xatosi: %s", e)
+        n = (db.kv_get(f"komment_urinish:{v.get('id')}") or 0) + 1
+        db.kv_set(f"komment_urinish:{v.get('id')}", n)
+        qayta = not javob_ketdi and n < 3
+        if qayta:  # nazorat keyingi tekshiruvda yana urinadi
+            db.q("DELETE FROM seen WHERE key=?", (f"c:{v.get('id')}",))
         await telegram.send(f"⚠️ Kommentga javob berib bo'lmadi (@{v.get('from', {}).get('username')}): "
-                            f"{v.get('text')}\nXato: {e}")
+                            f"{v.get('text')}\nXato: {e}"
+                            + ("\n🔁 10 daqiqa ichida qayta urinaman." if qayta else ""))
 
 
 # ---------------- DIRECT ----------------

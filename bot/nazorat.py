@@ -1,4 +1,4 @@
-"""Direct nazorati: ulanish yopilib qolsa egasini ogohlantiradi, javobsiz qolgan lidlarni topadi."""
+"""Direct va komment nazorati: ulanish yopilib qolsa egasini ogohlantiradi, javobsiz qolgan lidlarni topadi."""
 import asyncio
 import logging
 import re
@@ -126,11 +126,68 @@ async def tekshir(answer_dm, band):
         await answer_dm(sid, msgs)
 
 
-async def forever(answer_dm, band):
+def _vaqt(c: dict) -> float:
+    return datetime.strptime(c["timestamp"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
+
+
+def _egasi(c: dict) -> dict:
+    f = c.get("from") or {}
+    return {"id": f.get("id"), "username": f.get("username") or c.get("username") or ""}
+
+
+def _javobsiz_kommentlar(c: dict) -> list[dict]:
+    """Komment va uning ostidagi javoblardan bizdan javob olmaganlari."""
+    javoblar = (c.get("replies") or {}).get("data", [])
+    # egasi ko'rinmasa bizniki deb olamiz: ikki marta javob yozgandan ko'ra shu xavfsiz
+    biz = max((_vaqt(r) for r in javoblar
+               if not _egasi(r)["username"] or _bizniki({"from": _egasi(r)})), default=0)
+    out = []
+    for x in [c] + javoblar:
+        e = _egasi(x)
+        if (x.get("hidden") or not e["username"] or _bizniki({"from": e}) or _vaqt(x) <= biz
+                or not re.search(r"\w", re.sub(r"@[\w.]+", "", x.get("text") or ""))
+                or db.q("SELECT 1 FROM seen WHERE key=?", (f"c:{x['id']}",))):
+            continue
+        if KUTISH <= time.time() - _vaqt(x) <= ROYXAT:
+            out.append({"id": x["id"], "text": x["text"], "from": e, "media": {"id": c["media_id"]}})
+    return out
+
+
+async def tekshir_komment(handle_comment):
+    try:
+        kommentlar = await ig.recent_comments()
+    except Exception as e:
+        xato = str(e) if isinstance(e, ig.IGError) else type(e).__name__
+        n = (db.kv_get("komment_xato_soni") or 0) + 1
+        db.kv_set("komment_xato_soni", n)
+        log.error("Komment tekshiruvi xatosi (%d): %s", n, xato)
+        if n >= 3 and time.time() - (db.kv_get("komment_ogoh_ts") or 0) >= TAKROR:
+            db.kv_set("komment_holat", "xato")
+            db.kv_set("komment_ogoh_ts", time.time())
+            await telegram.send("⚠️ Bot kommentlarni tekshira olmayapti (3 marta ketma-ket). Kommentlarni qo'lda "
+                                f"ham ko'ring va Claude'ga ayting.\nXato: {xato}")
+        return
+    if db.kv_get("komment_holat") == "xato":
+        await telegram.send("✅ Kommentlar yana ko'rinyapti.")
+        db.kv_set("komment_ogoh_ts", 0)
+    db.kv_set("komment_holat", "ok")
+    db.kv_set("komment_xato_soni", 0)
+    if db.kv_get("paused") or ig.dry_run():
+        return
+    topildi = [x for c in kommentlar for x in _javobsiz_kommentlar(c)]
+    if topildi:
+        await telegram.send(f"🔁 Javobsiz qolgan {len(topildi)} ta komment topildi, hozir javob yozyapman: "
+                            + ", ".join(f"@{x['from']['username']}" for x in topildi))
+    for x in topildi:
+        await handle_comment(x, str(db.kv_get("own_id") or ""))
+
+
+async def forever(answer_dm, band, handle_comment):
     await asyncio.sleep(60)
     while True:
-        try:
-            await tekshir(answer_dm, band)
-        except Exception as e:
-            log.exception("Nazorat xatosi: %s", type(e).__name__)
+        for ish in (lambda: tekshir(answer_dm, band), lambda: tekshir_komment(handle_comment)):
+            try:
+                await ish()
+            except Exception as e:
+                log.exception("Nazorat xatosi: %s", type(e).__name__)
         await asyncio.sleep(HAR)
