@@ -1,4 +1,5 @@
 """Claude bilan ishlash: video tahlili va lidga individual javob."""
+import base64
 import json
 import logging
 import os
@@ -44,6 +45,9 @@ ASOSIY QOIDALAR:
    Haqorat, spam yoki raqobatchi reklamasi bo'lsa: skip=true.
 10. Shikoyat yoki muammo bo'lsa: kechirim so'ra, menejer bog'lanishini ayt, owner_note ga yoz.
 11. O'zingni bot yoki sun'iy intellekt deb atama; "MM DVEROK jamoasi" nomidan yoz.
+13. Lidga HECH QACHON "videoni ko'rmayapman", "qaysi video ekanini bilmayman", "aniqlay olmadim" kabi gap yozma.
+   Video aniqlanmagan yoki tahlilida mahsulot noma'lum bo'lsa, bu haqda indama: savoldan kelib chiqib javob ber va
+   qisqa so'ra: "Sizga eshikmi yoki oyna-rom kerakmi?". Buni faqat owner_note da yoz.
 12. Video tahlili ovozdan avtomatik olingan, unda xato bo'lishi mumkin. Ma'nosiz yoki shubhali raqamni ishlatma.
 
 JAVOB FORMATI (JSON):
@@ -72,7 +76,9 @@ REPLY_SCHEMA = {
 }
 
 ANALYSIS_SYSTEM = """Sen MM DVEROK (eshik va oyna-rom do'koni) videolarini tahlil qiluvchi mutaxassissan.
-Senga Instagram video sarlavhasi va ovozining avtomatik transkripsiyasi beriladi (Xorazm shevasi, xatolar bo'lishi mumkin).
+Senga Instagram video sarlavhasi, ovozining avtomatik transkripsiyasi (Xorazm shevasi, xatolar bo'lishi mumkin) va
+videodan vaqt tartibida olingan kadrlar beriladi. Transkripsiya bo'lmasa, kadrlarga tayan: ekrandagi subtitr va yozuvlarni
+so'zma-so'z o'qi, ko'rsatilayotgan mahsulotni aniqla. Orqa fondagi reklama yozuvlari videoning mavzusi degani emas.
 Bilimlar bazasidagi atamalar yordamida videoda nima haqida gap ketayotganini aniqla va o'zbek tilida yoz:
 
 MAHSULOT: (MDF eshik / temir eshik / Akfa 7000 Quatro / Akfa 6500 Penta / Engelberg 7000 / Engelberg 7600 / Thermo 70 / boshqa / umumiy)
@@ -120,12 +126,15 @@ async def _call(messages, system, effort, max_tokens, schema=None, fast=False):
     return next((b.text for b in resp.content if b.type == "text"), "")
 
 
-async def analyze_video(caption: str, transcript: str) -> str:
-    content = (
+async def analyze_video(caption: str, transcript: str, kadrlar: list[bytes] = ()) -> str:
+    matn = (
         f"=== BILIMLAR BAZASI (atamalar uchun) ===\n{KB}\n\n"
         f"=== VIDEO SARLAVHASI ===\n{caption or '(yoq)'}\n\n"
         f"=== VIDEO OVOZI (transkripsiya) ===\n{transcript or '(ovoz yoq yoki matnga aylantirilmadi)'}"
     )
+    content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                            "data": base64.b64encode(k).decode()}} for k in kadrlar]
+    content.append({"type": "text", "text": matn})
     try:
         return await _call([{"role": "user", "content": content}], ANALYSIS_SYSTEM,
                            config.ANALYSIS_EFFORT, 4000)

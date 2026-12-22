@@ -73,3 +73,5 @@
   /ulanish buyrug'i va ishga tushishdagi tashxis qaysi ruxsat uzilganini ko'rsatadi. Yangi kalit kerak bo'lishi mumkin (Render: IG_ACCESS_TOKEN).
 - 04:32: yangi kalit (EAAbD..., Unified login, Instagram orqali kirilgan) Render'ga qo'yildi. Kommentlar ishladi (18 ta javobsiz topildi),
   Direct'ni o'qish hali xato berdi. /ulanish endi Direct xatosining aniq matnini ko'rsatadi.
+- 04:39: Render'da OPENAI_API_KEY yo'q, yangi videolar ovozi matnga aylanmagan; bot kommentda "videoni ko'rmayapman" deb yozgan.
+  Endi videodan 10 ta kadr olinib Claude'ga ko'rsatiladi (media.py), bunday gap yozish taqiqlandi (brain.py, 13-qoida).

@@ -145,7 +145,7 @@ async def list_media(limit=25):
 
 
 async def get_media(media_id: str):
-    return await _get(media_id, fields="id,caption,media_type,media_url,permalink,timestamp")
+    return await _get(media_id, fields="id,caption,media_type,media_url,thumbnail_url,permalink,timestamp")
 
 
 async def get_user(igsid: str):
