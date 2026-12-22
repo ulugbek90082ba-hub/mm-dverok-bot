@@ -7,7 +7,7 @@ import time
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 
-from . import brain, config, crm, db, eslatma, ig, media, telegram
+from . import brain, config, crm, db, eslatma, ig, media, nazorat, telegram
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # so'rov URL'larida token bor, log'ga chiqmasin
@@ -63,6 +63,7 @@ async def startup():
     _spawn(telegram.evening_report_forever())
     _spawn(eslatma.forever(telegram.send))
     _spawn(crm.kunlik(telegram.send))
+    _spawn(nazorat.forever(answer_dm, _dm_band))
     # Har yangilanishda xabar yubormaymiz. Faqat bot tez-tez qayta ishga tushsa (nosozlik) ogohlantiramiz.
     now = time.time()
     starts = [t for t in (db.kv_get("starts") or []) if now - t < 1800] + [now]
@@ -178,6 +179,11 @@ async def handle_messaging(ev: dict, own_id: str):
     _dm_tasks[sender] = asyncio.create_task(_answer_dm_later(sender))
 
 
+def _dm_band(sender: str) -> bool:
+    t = _dm_tasks.get(sender)
+    return bool(t and not t.done())
+
+
 async def _answer_dm_later(sender: str):
     try:
         await asyncio.sleep(DM_DEBOUNCE)
@@ -244,6 +250,7 @@ async def answer_dm(sender: str, msgs: list[dict]):
     except Exception as e:
         log.exception("Direct xatosi: %s", e)
         ok = await _fallback_dm(sender)
+        db.kv_set(f"dm_ketmadi:{sender}", not ok)  # Direct ochilgach nazorat qayta urinadi
         await telegram.send(
             f"⚠️ Direct'da muammo bo'ldi ({sender}): {text}\nXato: {e}\n"
             + ("✅ Mijozga qisqa zaxira javob yuborildi, u javobsiz qolmadi." if ok

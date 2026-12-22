@@ -298,3 +298,42 @@ async def conversations_since(since_ts: float, max_pages: int = 30) -> dict:
         except IGError as e:
             last_err = e
     raise last_err
+
+
+def direct_yopiq(e: Exception) -> bool:
+    """Egasi Instagram sozlamasida "Разрешить доступ к сообщениям"ni o'chirganmi."""
+    s = str(e).lower()
+    return "disabled access" in s or "2534041" in s
+
+
+async def recent_threads(since_ts: float, max_pages: int = 10) -> list[dict]:
+    """since_ts dan keyin yangilangan Direct suhbatlari, xabarlari bilan (yangisi birinchi)."""
+    from datetime import datetime
+    err = None
+    for path in (f"{ig_id()}/conversations", "me/conversations"):
+        try:
+            out = []
+            data = await _get(path, platform="instagram", limit=20,
+                              fields="updated_time,messages.limit(20){id,created_time,from,message,attachments,shares}")
+            for page in range(max_pages):
+                for c in data.get("data", []):
+                    msgs = (c.get("messages") or {}).get("data", [])
+                    for m in msgs:
+                        m["ts"] = datetime.strptime(m["created_time"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
+                    msgs.sort(key=lambda m: m["ts"], reverse=True)
+                    if msgs and msgs[0]["ts"] >= since_ts:
+                        out.append({"id": c.get("id"), "messages": msgs})
+                    elif c.get("updated_time") and datetime.strptime(
+                            c["updated_time"], "%Y-%m-%dT%H:%M:%S%z").timestamp() < since_ts:
+                        return out
+                nxt = (data.get("paging") or {}).get("next")
+                if not nxt or page == max_pages - 1:
+                    return out
+                r = await _http.get(nxt)
+                _check(r, "conversations")
+                data = r.json()
+            return out
+        except IGError as e:
+            if err is None or direct_yopiq(e):
+                err = e
+    raise err

@@ -63,3 +63,8 @@
   Parol tasdiqlash "noto'g'ri parol" berdi (egasi parolni almashtirgan, ehtimol boshqa profilga). To'xtatildi.
 - KEYINGI: (a) business.facebook.com/settings orqali M DVEROK profilga Полный контроль (Google/SMS tasdiq bilan),
   yoki (b) Instagram ilovasidan "Продвигать" → "Больше сообщений", Xorazm 25–60, 5 $/kun (oddiy yo'l).
+
+## 2026-12-23 (tun, 03:50): Direct yopilib qolgani
+- Sabab: Instagram'da "Разрешить доступ к сообщениям" o'chiq edi (Сообщения и ответы на истории → Папка "Запросы на переписку"). Egasi yoqdi.
+- bot/nazorat.py qo'shildi: har 10 daqiqada Direct tekshiriladi; yopilsa Telegram'ga ogohlantirish;
+  oxirgi 24 soatdagi javobsiz lidlarga bot o'zi yozadi, 7 kungacha eskirog'i egasiga ro'yxat bo'ladi. /holat da Direct holati ko'rinadi.

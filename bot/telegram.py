@@ -396,6 +396,7 @@ async def _handle(text: str, chat_id: str):
         n = len(db.leads_since(time.time() - 86400))
         await send(f"Bot: {'⏸ TO`XTATILGAN' if db.kv_get('paused') else '▶️ ishlayapti'}"
                    f"{' (SINOV rejimi: Instagramga yubormaydi)' if ig.dry_run() else ''}\n"
+                   f"Direct: {({'ok': '✅ ochiq', 'yopiq': '🚨 YOPIQ', 'xato': '⚠️ tekshirib bo`lmayapti'}).get(db.kv_get('direct_holat'), 'hali tekshirilmadi')}\n"
                    f"Oxirgi 24 soatda: {n} ta suhbat\n"
                    f"Tahlil qilingan videolar: {len(db.recent_media(1000))}\n"
                    f"Qo'shimcha qonunlar: {len(db.list_rules())}", chat_id)
