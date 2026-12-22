@@ -167,6 +167,11 @@ async def reply_comment(comment_id: str, text: str):
     return await _post(f"{comment_id}/replies", message=text)
 
 
+async def delete_comment(comment_id: str):
+    r = await _http.delete(f"{base()}/{comment_id}", params={"access_token": token()})
+    _check(r, "komment o'chirish")
+
+
 async def _send_message(body: dict):
     """Direct yuborish. Facebook kalitida sahifa topilmasa, boshqa yo'llarni ham sinaymiz."""
     paths = [msg_path()]
@@ -399,6 +404,8 @@ async def tashxis() -> str:
         out.append(f"✅ Direct ochiq ({n} ta suhbat ko'rindi)")
     except Exception as e:
         out.append(f"❌ Direct o'qilmadi: {e if isinstance(e, IGError) else type(e).__name__}")
+    if not any(q.startswith("❌") for q in out):
+        return "\n".join(out + ["👍 Hammasi joyida."])  # sahifa ruxsatlari bu holda kerak emas
     d, x = await sora("me/permissions")
     if d:
         bor = {p.get("permission") for p in d.get("data", []) if p.get("status") == "granted"}

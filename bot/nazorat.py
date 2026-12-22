@@ -1,11 +1,12 @@
 """Direct va komment nazorati: ulanish yopilib qolsa egasini ogohlantiradi, javobsiz qolgan lidlarni topadi."""
 import asyncio
+import json
 import logging
 import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import db, ig, telegram
+from . import brain, db, ig, media, telegram
 
 log = logging.getLogger("nazorat")
 TZ = timezone(timedelta(hours=5))
@@ -38,10 +39,25 @@ def _webhook_shakli(m: dict) -> dict:
     return {"mid": m["id"], "text": m.get("message") or "", "attachments": att}
 
 
+_SOZ = (r"(va|ва|v?a*s+alom\w*|salom\w*|v?a+l[ae]y?kum|v?aalaykum|[ао]?с+алом\w*|салом\w*|ва?а+л[ае]й?кум|ал[ае]й?кум"
+        r"|здравствуйте|привет|добрый|день|вечер|утро|доброе)")
+SALOM = re.compile(rf"^[\W_]*{_SOZ}([\W_]+{_SOZ})*[\W_]*$", re.I)
+
+
+def _faqat_salom(m: dict) -> bool:
+    return (bool(SALOM.match(m.get("message") or "")) and not db.was_sent_by_bot(m["id"])
+            and time.time() - m["ts"] >= HAR)
+
+
 def _javobsiz(thread: dict):
     """(lid id, username, javobsiz xabarlar eskidan yangiga) yoki None."""
     yangi = []
-    for m in thread["messages"]:
+    xabarlar = list(thread["messages"])
+    # Egasi faqat salom yozib, savolga javob bermagan bo'lsa, suhbatni bot davom ettiradi
+    while xabarlar and _bizniki(xabarlar[0]) and _faqat_salom(xabarlar[0]):
+        xabarlar.pop(0)
+    salomli = len(xabarlar) < len(thread["messages"])
+    for m in xabarlar:
         if _bizniki(m):
             break
         yangi.append(m)
@@ -59,7 +75,7 @@ def _javobsiz(thread: dict):
                     (f"dm:{sid}", yangi[0]["ts"] - 5))
     if korilgan and not db.kv_get(f"dm_ketmadi:{sid}"):
         return None
-    return sid, f.get("username") or sid, msgs, yangi[0]["ts"]
+    return sid, f.get("username") or sid, msgs, yangi[0]["ts"], salomli
 
 
 async def _ulanish_xatosi(e: Exception):
@@ -98,13 +114,15 @@ async def tekshir(answer_dm, band):
         j = _javobsiz(t)
         if not j:
             continue
-        sid, username, msgs, ts = j
+        sid, username, msgs, ts, salomli = j
         yosh = time.time() - ts
         if yosh < KUTISH or band(sid):
             continue
         if yosh <= OYNA:
             if db.first_time(f"qayta:{msgs[-1]['mid']}"):
                 yangi.append((sid, username, msgs))
+                if salomli:
+                    db.q("DELETE FROM takeover WHERE thread=?", (f"dm:{sid}",))
         elif db.first_time(f"eski:{msgs[-1]['mid']}"):
             eski.append((username, msgs, ts))
     if eski:
@@ -135,6 +153,18 @@ def _egasi(c: dict) -> dict:
     return {"id": f.get("id"), "username": f.get("username") or c.get("username") or ""}
 
 
+def _komment_korilgan(cid: str, username: str, media_id: str) -> bool:
+    r = db.q("SELECT ts FROM seen WHERE key=?", (f"c:{cid}",))
+    if not r:
+        return False
+    if (time.time() - r[0]["ts"] < 900 or (db.kv_get(f"komment_urinish:{cid}") or 0) >= 3
+            or db.q("SELECT 1 FROM history WHERE thread=? AND ts>=? LIMIT 1", (f"c:{username}:{media_id}", r[0]["ts"]))):
+        return True
+    # javob yozilayotganda bot qayta ishga tushib, komment qolib ketgan
+    db.q("DELETE FROM seen WHERE key=?", (f"c:{cid}",))
+    return False
+
+
 def _javobsiz_kommentlar(c: dict) -> list[dict]:
     """Komment va uning ostidagi javoblardan bizdan javob olmaganlari."""
     javoblar = (c.get("replies") or {}).get("data", [])
@@ -146,7 +176,7 @@ def _javobsiz_kommentlar(c: dict) -> list[dict]:
         e = _egasi(x)
         if (x.get("hidden") or not e["username"] or _bizniki({"from": e}) or _vaqt(x) <= biz
                 or not re.search(r"\w", re.sub(r"@[\w.]+", "", x.get("text") or ""))
-                or db.q("SELECT 1 FROM seen WHERE key=?", (f"c:{x['id']}",))):
+                or _komment_korilgan(x["id"], e["username"], c["media_id"])):
             continue
         if KUTISH <= time.time() - _vaqt(x) <= ROYXAT:
             out.append({"id": x["id"], "text": x["text"], "from": e, "media": {"id": c["media_id"]}})
@@ -182,10 +212,72 @@ async def tekshir_komment(handle_comment):
         await handle_comment(x, str(db.kv_get("own_id") or ""))
 
 
+# 2026-12-23 04:33-04:41 (Toshkent): bot videolarni tushunmay, "videoni ko'rmayapman" deb yozgan javoblar.
+XATO_OYNA = (1797982380, 1797982860)
+
+
+async def _xatolarni_top(javoblar: list[str]) -> list[int]:
+    raw = await brain._call(
+        [{"role": "user", "content": "\n\n".join(f"[{i}] {t}" for i, t in enumerate(javoblar))}],
+        "Do'konning Instagram kommentlariga yozgan javoblari raqamlangan. Faqat videoni ko'rmagani, qaysi video yoki "
+        "undagi mahsulot qaysi ekanini bilmagani/aniqlay olmagani aytilgan javoblarning raqamlarini qaytar. "
+        "Oddiy savol, rahmat yoki to'liq javoblarni kiritma.",
+        "low", 1000, schema={"type": "object", "properties": {"raqamlar": {"type": "array", "items": {"type": "integer"}}},
+                             "required": ["raqamlar"], "additionalProperties": False})
+    return [i for i in json.loads(raw)["raqamlar"] if 0 <= i < len(javoblar)]
+
+
+async def xato_javoblarni_tuzat():
+    """Bir martalik: o'sha oynadagi xato javob o'rniga to'g'risini yozadi, keyin xatosini o'chiradi."""
+    if db.kv_get("xato_javoblar_tuzatildi") or db.kv_get("paused") or ig.dry_run():
+        return
+    qatorlar = [dict(r) for r in db.q("SELECT * FROM leads WHERE channel='komment' AND ts BETWEEN ? AND ?", XATO_OYNA)]
+    nomzod = []
+    for c in await ig.recent_comments():
+        javoblar = (c.get("replies") or {}).get("data", [])
+        for r in javoblar:
+            if not (_bizniki({"from": _egasi(r)}) and XATO_OYNA[0] <= _vaqt(r) <= XATO_OYNA[1]):
+                continue
+            lid = next((q for q in qatorlar if q["reply"].strip() == (r.get("text") or "").strip()), None)
+            savol = lid and next((x for x in [c] + javoblar if _egasi(x)["username"] == lid["username"]
+                                  and x.get("text") == lid["question"]), None)
+            if savol and not db.kv_get(f"tuzatildi:{r['id']}"):
+                nomzod.append((r, lid, savol, c["media_id"]))
+    xato = await _xatolarni_top([n[0]["text"] for n in nomzod]) if nomzod else []
+    ok, hisobot = 0, []
+    for i in xato:
+        r, lid, savol, media_id = nomzod[i]
+        try:
+            m = await media.ensure_analyzed(media_id, notify=False)
+            res = await brain.make_reply("comment", lid["username"], lid["question"], m, [])
+            yangi = res["reply"].strip()
+            if res["skip"] or not yangi or await _xatolarni_top([yangi]):
+                hisobot.append(f"⚠️ @{lid['username']}: yangi javob chiqmadi, qo'lda to'g'rilang")
+                continue
+            await ig.reply_comment(savol["id"], yangi)
+            db.kv_set(f"tuzatildi:{r['id']}", True)
+            db.q("UPDATE leads SET reply=? WHERE id=?", (yangi, lid["id"]))
+            db.add_history(f"c:{lid['username']}:{media_id}", "assistant", yangi)
+            try:
+                await ig.delete_comment(r["id"])
+                ok += 1
+                hisobot.append(f"✅ @{lid['username']}: {yangi}")
+            except Exception as e:
+                log.error("Xato javob o'chmadi: %s", e)
+                hisobot.append(f"⚠️ @{lid['username']}: to'g'ri javob yozildi, lekin eskisi o'chmadi, qo'lda o'chiring: "
+                               f"{r['text'][:80]}")
+        except Exception as e:
+            log.error("Javob tuzatilmadi: %s", e if isinstance(e, ig.IGError) else type(e).__name__)
+            hisobot.append(f"⚠️ @{lid['username']}: to'g'rilab bo'lmadi, qo'lda ko'ring")
+    db.kv_set("xato_javoblar_tuzatildi", True)
+    await telegram.send(f"🧹 Tekshirildi: {len(nomzod)} ta javob, xatosi {len(xato)} ta, to'g'rilandi {ok} ta.\n\n"
+                        + "\n\n".join(hisobot))
+
+
 async def forever(answer_dm, band, handle_comment):
     await asyncio.sleep(60)
     while True:
-        for ish in (lambda: tekshir(answer_dm, band), lambda: tekshir_komment(handle_comment)):
+        for ish in (lambda: tekshir(answer_dm, band), xato_javoblarni_tuzat, lambda: tekshir_komment(handle_comment)):
             try:
                 await ish()
             except Exception as e:

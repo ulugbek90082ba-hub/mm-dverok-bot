@@ -75,3 +75,6 @@
   Direct'ni o'qish hali xato berdi. /ulanish endi Direct xatosining aniq matnini ko'rsatadi.
 - 04:39: Render'da OPENAI_API_KEY yo'q, yangi videolar ovozi matnga aylanmagan; bot kommentda "videoni ko'rmayapman" deb yozgan.
   Endi videodan 10 ta kadr olinib Claude'ga ko'rsatiladi (media.py), bunday gap yozish taqiqlandi (brain.py, 13-qoida).
+- 04:43: Direct o'qish ishladi (/ulanish: hammasi ✅). Egasi target yoqilganini aytdi.
+- Bir martalik tuzatish: 04:33-04:41 dagi "videoni ko'rmayapman" javoblari o'rniga to'g'risi yoziladi, eskisi o'chiriladi.
+- Egasi faqat salom yozib, 10 daqiqa jim tursa, lid savoliga bot javob beradi.
