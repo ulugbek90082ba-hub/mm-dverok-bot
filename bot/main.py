@@ -55,7 +55,8 @@ async def startup():
         # muvaffaqiyatli ulanishda egani bezovta qilmaymiz (faqat log)
     except Exception as e:
         log.error("Instagramga ulanib bo'lmadi: %s", e)
-        await telegram.send(f"⚠️ Bot ishga tushdi, lekin Instagramga ulanmadi ({ig.token_info()}): {e}")
+        await telegram.send("🚨 Bot Instagram'ga ulana olmayapti, lidlarga javob yozilmaydi.\n\n"
+                            f"{await ig.tashxis()}\n\nShu xabarni skrinshot qilib Claude'ga yuboring.")
     _spawn(_auto_webhooks())
     _spawn(_resend_missed())
     _spawn(media.poll_new_media_forever())

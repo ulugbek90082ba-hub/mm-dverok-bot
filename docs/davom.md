@@ -69,3 +69,5 @@
 - bot/nazorat.py qo'shildi: har 10 daqiqada Direct tekshiriladi; yopilsa Telegram'ga ogohlantirish;
   oxirgi 24 soatdagi javobsiz lidlarga bot o'zi yozadi, 7 kungacha eskirog'i egasiga ro'yxat bo'ladi. /holat da Direct holati ko'rinadi.
 - Kommentlar ham har 10 daqiqada tekshiriladi (oxirgi ~30 post, 7 kungacha): javobsiz qolganiga bot o'zi javob yozadi, xato bo'lsa 3 martagacha urinadi.
+- 04:08: ASOSIY SABAB — botning Facebook kaliti (EAAb..., 259 belgi) mm.dverok'ni ko'rmayapti (code 100, missing permissions).
+  /ulanish buyrug'i va ishga tushishdagi tashxis qaysi ruxsat uzilganini ko'rsatadi. Yangi kalit kerak bo'lishi mumkin (Render: IG_ACCESS_TOKEN).

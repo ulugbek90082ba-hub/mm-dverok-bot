@@ -28,6 +28,7 @@ COMMANDS = [
     ("pauza", "Botni to'xtatish"),
     ("davom", "Botni yoqish"),
     ("holat", "Bot holati"),
+    ("ulanish", "Instagram ulanishini tekshirish"),
     ("ishlar", "Ishlar rejasi (bajarilganini belgilash)"),
     ("mijozlar", "Doimiy mijozlar bazasi"),
     ("aksiya", "Aksiya xabarini barcha mijozlarga yuborish"),
@@ -392,6 +393,8 @@ async def _handle(text: str, chat_id: str):
     elif cmd == "/sinovrejim":
         db.kv_set("dry_run", True)
         await send("🧪 Sinov rejimi: bot mijozlarga yozmaydi, javobni faqat sizga ko'rsatadi. Yoqish: /jonli", chat_id)
+    elif cmd == "/ulanish":
+        await send("🔌 Instagram ulanishi:\n\n" + await ig.tashxis(), chat_id)
     elif cmd == "/holat":
         n = len(db.leads_since(time.time() - 86400))
         await send(f"Bot: {'⏸ TO`XTATILGAN' if db.kv_get('paused') else '▶️ ishlayapti'}"

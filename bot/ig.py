@@ -127,7 +127,13 @@ async def me():
             page = await _setup_fb()
         except Exception as e:
             log.warning("me/accounts xatosi: %s", e)
-        res = await _get(ig_id(), fields="id,username")
+        try:
+            res = await _get(ig_id(), fields="id,username")
+        except IGError:
+            if token() == user_token():
+                raise
+            res = await _get(ig_id(), _tok=user_token(), fields="id,username")
+            db.kv_set("fb_page_token", None)  # saqlangan eski sahifa kaliti yaramay qolgan
         res["page"] = page
         return res
     return await _get("me", fields="user_id,username")
@@ -356,3 +362,45 @@ async def recent_comments(pages: int = 3) -> list[dict]:
         _check(r, "comments")
         data = r.json()
     return out
+
+
+KERAKLI = ["pages_show_list", "instagram_basic", "instagram_manage_messages", "instagram_manage_comments",
+           "pages_manage_metadata", "pages_read_engagement"]
+
+
+async def tashxis() -> str:
+    """Kalit nima uchun ishlamayotganini oddiy tilda aytadi (kalitning o'zi ko'rsatilmaydi)."""
+    if not fb_mode():
+        return f"Kalit: {token_info()} (Facebook kaliti emas)"
+    out, t = [], user_token()
+
+    async def sora(path, **p):
+        try:
+            return await _get(path, _tok=t, **p), ""
+        except IGError as e:
+            return None, str(e)[:250]
+        except Exception as e:
+            return None, type(e).__name__
+    d, x = await sora("me", fields="id,name")
+    if not d:
+        return f"❌ Kalit yaroqsiz (muddati tugagan yoki bekor qilingan).\n{x}"
+    out.append(f"✅ Kalit tirik, profil: {d.get('name')}")
+    d, x = await sora("me/permissions")
+    if d:
+        bor = {p.get("permission") for p in d.get("data", []) if p.get("status") == "granted"}
+        yoq = [k for k in KERAKLI if k not in bor]
+        out.append("❌ Yetishmayotgan ruxsatlar: " + ", ".join(yoq) if yoq else "✅ Hamma ruxsatlar joyida")
+    else:
+        out.append(f"⚠️ Ruxsatlarni ko'rib bo'lmadi: {x}")
+    d, x = await sora("me/accounts", fields="id,name,instagram_business_account{id,username}", limit=100)
+    if d is None:
+        out.append(f"⚠️ Sahifalarni ko'rib bo'lmadi: {x}")
+    elif not d.get("data"):
+        out.append("❌ Bu profil bitta ham Facebook sahifani ko'rmayapti")
+    else:
+        for p in d["data"]:
+            i = p.get("instagram_business_account") or {}
+            out.append(f"• Sahifa: {p.get('name')} → Instagram: {('@' + i['username']) if i.get('username') else i.get('id') or 'ulanmagan'}")
+        if not any((p.get("instagram_business_account") or {}).get("id") == DEFAULT_IG_ID for p in d["data"]):
+            out.append("❌ mm.dverok bu sahifalarning birortasiga ulanmagan ko'rinadi")
+    return "\n".join(out)
