@@ -315,12 +315,18 @@ def direct_yopiq(e: Exception) -> bool:
 async def recent_threads(since_ts: float, max_pages: int = 10) -> list[dict]:
     """since_ts dan keyin yangilangan Direct suhbatlari, xabarlari bilan (yangisi birinchi)."""
     from datetime import datetime
-    err = None
-    for path in (f"{ig_id()}/conversations", "me/conversations"):
+    yollar = [f"{ig_id()}/conversations"]
+    if fb_mode() and db.kv_get("fb_page_id"):
+        yollar.append(f"{db.kv_get('fb_page_id')}/conversations")
+    yollar.append("me/conversations")
+    toliq = "updated_time,messages.limit(20){id,created_time,from,message,attachments,shares}"
+    oddiy = "updated_time,messages.limit(20){id,created_time,from,message}"
+    xatolar = []
+    # ba'zi kalitlarda ayrim maydon yoki katta so'rov rad etiladi: soddarog'ini ham sinaymiz
+    for path, fields, limit in [(p, f, n) for p in dict.fromkeys(yollar) for f, n in ((toliq, 20), (oddiy, 5))]:
         try:
             out = []
-            data = await _get(path, platform="instagram", limit=20,
-                              fields="updated_time,messages.limit(20){id,created_time,from,message,attachments,shares}")
+            data = await _get(path, platform="instagram", limit=limit, fields=fields)
             for page in range(max_pages):
                 for c in data.get("data", []):
                     msgs = (c.get("messages") or {}).get("data", [])
@@ -340,9 +346,10 @@ async def recent_threads(since_ts: float, max_pages: int = 10) -> list[dict]:
                 data = r.json()
             return out
         except IGError as e:
-            if err is None or direct_yopiq(e):
-                err = e
-    raise err
+            xatolar.append(str(e))
+            if direct_yopiq(e):
+                raise
+    raise IGError("\n".join(dict.fromkeys(xatolar)))
 
 
 async def recent_comments(pages: int = 3) -> list[dict]:
@@ -382,9 +389,16 @@ async def tashxis() -> str:
         except Exception as e:
             return None, type(e).__name__
     d, x = await sora("me", fields="id,name")
-    if not d:
+    if d is None:
         return f"❌ Kalit yaroqsiz (muddati tugagan yoki bekor qilingan).\n{x}"
-    out.append(f"✅ Kalit tirik, profil: {d.get('name')}")
+    out.append(f"✅ Kalit tirik, profil: {d.get('name') or 'nomi berilmadi'}")
+    d, x = await sora(DEFAULT_IG_ID, fields="id,username")
+    out.append(f"✅ Instagram: @{d.get('username')}" if d else f"❌ mm.dverok ko'rinmayapti: {x}")
+    try:
+        n = len(await recent_threads(time.time() - 7 * 86400, max_pages=1))
+        out.append(f"✅ Direct ochiq ({n} ta suhbat ko'rindi)")
+    except Exception as e:
+        out.append(f"❌ Direct o'qilmadi: {e if isinstance(e, IGError) else type(e).__name__}")
     d, x = await sora("me/permissions")
     if d:
         bor = {p.get("permission") for p in d.get("data", []) if p.get("status") == "granted"}
