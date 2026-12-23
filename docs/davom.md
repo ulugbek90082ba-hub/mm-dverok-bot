@@ -83,5 +83,7 @@
 - 2 ta video matni qo'shildi (18139478848572897, 18143790991713770). 18136642840816235 va 17895094023619207 ni Instagram yuklab olishga bermaydi.
 - SAVOL: videoda (DgmhcNXhlWH) "kafolat 10 yil", bazada Akfa 5 yil, Engelberg 15 yil. Egasidan so'rash kerak.
 - Repo'ni Private qilish: proxy ruxsat bermadi, egasi qo'lda qiladi.
-- Target (kabinet 4687506991484566): "5 yil kafolat" uchun alohida guruh 120258607813120091 (3 $/kun, O'CHIQ), ichida reklama 120258607816380091.
-  Egasi summani tasdiqlagach yoqiladi. 27-oktabr videosi (De_5N8AufRP) uchun raqam kerak: botga havola tashlansa, raqamini aytadi.
+- Target (kabinet 4687506991484566): egasi tasdiqladi, 2 ta alohida guruh 3 $/kundan yoqildi (umumiy guruh 3 $ bilan qoldi, jami 9 $/kun):
+  "5 yil kafolat" guruh 120258607813120091 / reklama 120258607816380091;
+  27-oktabr temir eshik (post 18114922628118600) guruh 120258607869920091 / reklama 120258607874590091.
+- 2-3 kundan keyin narxini solishtirish kerak. Botga havola tashlansa, video raqamini aytadi.
