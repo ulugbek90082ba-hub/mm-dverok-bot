@@ -286,6 +286,14 @@ async def _handle(text: str, chat_id: str):
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
                                          "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo"}:
         t = "/" + t
+    hv = re.fullmatch(r"https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:reel|reels|p|tv)/([\w-]+)/?(?:\?\S*)?", t)
+    if hv:  # faqat havola tashlansa, post raqamini topib beramiz (target uchun kerak)
+        try:
+            m = await ig.havola_id(hv.group(1))
+            await send(f"🔎 Video raqami: {m['id']}" if m else "Bu video @mm.dverok sahifasidan topilmadi.", chat_id)
+        except Exception as e:
+            await send(f"⚠️ Xato: {e}", chat_id)
+        return
     if not t.startswith("/"):
         await test_reply(t, chat_id)
         return

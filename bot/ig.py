@@ -144,6 +144,22 @@ async def list_media(limit=25):
     return data.get("data", [])
 
 
+async def havola_id(code: str, pages: int = 10) -> dict | None:
+    """Instagram havolasidagi kod (reel/p/tv) bo'yicha postni topadi."""
+    data = await _get(f"{ig_id()}/media", fields="id,permalink,timestamp", limit=100)
+    for page in range(pages):
+        for m in data.get("data", []):
+            if f"/{code}/" in (m.get("permalink") or "") + "/":
+                return m
+        nxt = (data.get("paging") or {}).get("next")
+        if not nxt or page == pages - 1:
+            return None
+        r = await _http.get(nxt)
+        _check(r, "media")
+        data = r.json()
+    return None
+
+
 async def get_media(media_id: str):
     return await _get(media_id, fields="id,caption,media_type,media_url,thumbnail_url,permalink,timestamp")
 
