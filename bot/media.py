@@ -77,7 +77,8 @@ def _kadrlar(video: bytes, soni: int = 10) -> list[bytes]:
 
 def _korilmagan(row: dict) -> bool:
     """Ovoz matni ham yo'q, kadrlari ham ko'rilmagan video: bot mazmunini bilmaydi."""
-    return (not row.get("transcript") and not db.kv_get(f"kadr:{row['media_id']}")
+    yangi_matn = bool(SEED.get(row["media_id"]))  # ovoz matni keyin qo'shilgan bo'lsa, qayta tahlil
+    return (not row.get("transcript") and (yangi_matn or not db.kv_get(f"kadr:{row['media_id']}"))
             and (db.kv_get(f"kadr_urinish:{row['media_id']}") or 0) < 3)
 
 

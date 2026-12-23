@@ -78,3 +78,8 @@
 - 04:43: Direct o'qish ishladi (/ulanish: hammasi ✅). Egasi target yoqilganini aytdi.
 - Bir martalik tuzatish: 04:33-04:41 dagi "videoni ko'rmayapman" javoblari o'rniga to'g'risi yoziladi, eskisi o'chiriladi.
 - Egasi faqat salom yozib, 10 daqiqa jim tursa, lid savoliga bot javob beradi.
+
+## 2026-12-23
+- 2 ta video matni qo'shildi (18139478848572897, 18143790991713770). 18136642840816235 va 17895094023619207 ni Instagram yuklab olishga bermaydi.
+- SAVOL: videoda (DgmhcNXhlWH) "kafolat 10 yil", bazada Akfa 5 yil, Engelberg 15 yil. Egasidan so'rash kerak.
+- Repo'ni Private qilish: proxy ruxsat bermadi, egasi qo'lda qiladi.
