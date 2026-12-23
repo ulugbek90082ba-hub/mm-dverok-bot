@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import brain, db, ig, media, telegram
+from . import brain, db, ig, media, reklama, telegram
 
 log = logging.getLogger("nazorat")
 TZ = timezone(timedelta(hours=5))
@@ -158,7 +158,8 @@ def _komment_korilgan(cid: str, username: str, media_id: str) -> bool:
     if not r:
         return False
     if (time.time() - r[0]["ts"] < 900 or (db.kv_get(f"komment_urinish:{cid}") or 0) >= 3
-            or db.q("SELECT 1 FROM history WHERE thread=? AND ts>=? LIMIT 1", (f"c:{username}:{media_id}", r[0]["ts"]))):
+            or db.q("SELECT 1 FROM history WHERE thread IN (?,?) AND ts>=? LIMIT 1",
+                    (f"c:{username}:{media_id}", f"c:{username}:{reklama.asl(media_id)}", r[0]["ts"]))):
         return True
     # javob yozilayotganda bot qayta ishga tushib, komment qolib ketgan
     db.q("DELETE FROM seen WHERE key=?", (f"c:{cid}",))
@@ -210,6 +211,37 @@ async def tekshir_komment(handle_comment):
                             + ", ".join(f"@{x['from']['username']}" for x in topildi))
     for x in topildi:
         await handle_comment(x, str(db.kv_get("own_id") or ""))
+
+
+async def tekshir_reklama(handle_comment):
+    """Reklama nusxalari ostidagi javobsiz kommentlar (ular oddiy postlar ro'yxatida ko'rinmaydi)."""
+    hammasi, xatolar, topildi = reklama.nusxalar(), {}, {}
+    for mid, nomi in hammasi.items():
+        try:
+            for c in await ig.post_comments(mid):
+                for x in _javobsiz_kommentlar(c):
+                    topildi.setdefault(x["id"], x)
+        except Exception as e:
+            xatolar[mid] = str(e) if isinstance(e, ig.IGError) else type(e).__name__
+            log.error("Reklama kommentlari olinmadi (%s): %s", nomi, xatolar[mid])
+    db.kv_set("reklama_holat", {"jami": len(hammasi), "ok": len(hammasi) - len(xatolar)})
+    n = (db.kv_get("reklama_xato_soni") or 0) + 1 if xatolar else 0
+    db.kv_set("reklama_xato_soni", n)
+    if n >= 3 and time.time() - (db.kv_get("reklama_ogoh_ts") or 0) >= 86400:
+        db.kv_set("reklama_ogoh_ts", time.time())
+        await telegram.send("⚠️ Bot ba'zi reklamalar ostidagi kommentlarni tekshira olmayapti: "
+                            + ", ".join(hammasi[m] for m in xatolar) + ". Ularni qo'lda ham ko'ring va shu xabarni "
+                            "Claude'ga yuboring.\nXato: " + " | ".join(dict.fromkeys(xatolar.values())))
+    if db.kv_get("paused") or ig.dry_run():
+        return
+    if topildi:
+        await telegram.send(f"🔁 Reklama ostida javobsiz qolgan {len(topildi)} ta komment topildi, hozir javob yozyapman: "
+                            + ", ".join(f"@{x['from']['username']}" for x in topildi.values()))
+    for x in topildi.values():
+        await handle_comment(x, str(db.kv_get("own_id") or ""))
+    for r in reklama.ROYXAT:  # birinchi lid kutib qolmasin: video oldindan tahlil qilinadi
+        if not db.get_media(r["post"]):
+            await media.ensure_analyzed(r["post"], notify=False)
 
 
 # 2026-12-23 04:33-04:41 (Toshkent): bot videolarni tushunmay, "videoni ko'rmayapman" deb yozgan javoblar.
@@ -277,7 +309,8 @@ async def xato_javoblarni_tuzat():
 async def forever(answer_dm, band, handle_comment):
     await asyncio.sleep(60)
     while True:
-        for ish in (lambda: tekshir(answer_dm, band), xato_javoblarni_tuzat, lambda: tekshir_komment(handle_comment)):
+        for ish in (lambda: tekshir(answer_dm, band), xato_javoblarni_tuzat, lambda: tekshir_komment(handle_comment),
+                    lambda: tekshir_reklama(handle_comment)):
             try:
                 await ish()
             except Exception as e:

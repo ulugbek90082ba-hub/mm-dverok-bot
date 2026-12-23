@@ -7,7 +7,7 @@ import time
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 
-from . import brain, config, crm, db, eslatma, ig, media, nazorat, telegram
+from . import brain, config, crm, db, eslatma, ig, media, nazorat, reklama, telegram
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # so'rov URL'larida token bor, log'ga chiqmasin
@@ -122,7 +122,9 @@ async def handle_comment(v: dict, own_id: str):
         frm = v.get("from", {})
         username = frm.get("username", "")
         text = v.get("text", "")
-        media_id = (v.get("media") or {}).get("id")
+        rek = reklama.top(media_id=(v.get("media") or {}).get("id"), ad_id=(v.get("media") or {}).get("ad_id"))
+        reklama.organ(v.get("media") or {})
+        media_id = rek["post"] if rek else reklama.asl((v.get("media") or {}).get("id"))
         if db.kv_get("paused"):
             return  # "ko'rilgan" deb belgilamaymiz: /davom dan keyin nazorat topib javob beradi
         if not cid or not db.first_time(f"c:{cid}"):
@@ -135,7 +137,7 @@ async def handle_comment(v: dict, own_id: str):
         m = await media.ensure_analyzed(media_id) if media_id else None
         thread = f"c:{username}:{media_id}"
         hist = db.get_history(thread)
-        res = await brain.make_reply("comment", username, text, m, hist)
+        res = await brain.make_reply("comment", username, text, m, hist, reklama.izoh(rek))
         db.add_history(thread, "user", text)
         if res["skip"] or not res["reply"].strip():
             return
@@ -148,6 +150,7 @@ async def handle_comment(v: dict, own_id: str):
                 r = await ig.private_reply(cid, res["dm_text"])
                 if r.get("recipient_id"):
                     db.kv_set(f"thread_media:{r['recipient_id']}", media_id)
+                    db.kv_set(f"thread_reklama:{r['recipient_id']}", rek["ads"][0] if rek else None)
                     db.add_history(f"dm:{r['recipient_id']}", "assistant", res["dm_text"])
                 dm_sent = f"\n📩 Direct'ga ham yozildi: {res['dm_text']}"
             except Exception as e:
@@ -168,9 +171,12 @@ async def handle_comment(v: dict, own_id: str):
 # ---------------- DIRECT ----------------
 async def handle_messaging(ev: dict, own_id: str):
     msg = ev.get("message")
+    sender = str(ev.get("sender", {}).get("id", ""))
+    ref = ev.get("referral") or (msg or {}).get("referral") or (ev.get("postback") or {}).get("referral")
+    if ref and sender and sender != own_id and not (msg or {}).get("is_echo"):
+        _reklamadan(sender, ref)
     if not msg:
         return
-    sender = str(ev.get("sender", {}).get("id", ""))
     recipient = str(ev.get("recipient", {}).get("id", ""))
     mid = msg.get("mid", "")
     if msg.get("is_echo") or sender == own_id:
@@ -188,6 +194,19 @@ async def handle_messaging(ev: dict, own_id: str):
     if old and not old.done():
         old.cancel()
     _dm_tasks[sender] = asyncio.create_task(_answer_dm_later(sender))
+
+
+def _reklamadan(sender: str, ref: dict):
+    """Lid reklamadagi tugmani bosib yozgan: qaysi video ekanini eslab qolamiz."""
+    ctx = ref.get("ads_context_data") or {}
+    rek = reklama.top(ad_id=ref.get("ad_id"), media_id=ctx.get("post_id"))
+    log.info("Reklamadan lid: ad_id=%s, %s", ref.get("ad_id"), rek["nomi"] if rek else "ro'yxatda yo'q")
+    if rek:
+        db.kv_set(f"thread_media:{sender}", rek["post"])
+        db.kv_set(f"thread_reklama:{sender}", rek["ads"][0])
+    elif ref.get("ad_id"):  # yangi reklama: eski video bilan adashtirmaymiz
+        db.kv_set(f"thread_media:{sender}", None)
+        db.kv_set(f"thread_reklama:{sender}", None)
 
 
 def _dm_band(sender: str) -> bool:
@@ -210,8 +229,11 @@ def _shared_media_id(msgs):
         for a in m.get("attachments", []) or []:
             p = a.get("payload") or {}
             if p.get("reel_video_id"):
-                return str(p["reel_video_id"])
+                return reklama.asl(p["reel_video_id"])
             url = p.get("url") or ""
+            rek = reklama.top(url=url)
+            if rek:
+                return rek["post"]
             for row in db.recent_media(50):
                 link = (row.get("permalink") or "").rstrip("/")
                 if link and link.split("/")[-1] and link.split("/")[-1] in url:
@@ -242,14 +264,18 @@ async def answer_dm(sender: str, msgs: list[dict]):
             m = await media.ensure_analyzed(shared)
             if m:
                 db.kv_set(f"thread_media:{sender}", shared)
+        rek = reklama.top(ad_id=db.kv_get(f"thread_reklama:{sender}"))
+        if shared and rek and rek["post"] != shared:
+            rek = None  # lid boshqa videoni so'rayapti
+            db.kv_set(f"thread_reklama:{sender}", None)
         if not m:
             last = db.kv_get(f"thread_media:{sender}")
-            m = db.get_media(last) if last else None
+            m = await media.ensure_analyzed(last) if rek and last == rek["post"] else db.get_media(last) if last else None
         user = await ig.get_user(sender)
         username = user.get("username") or sender
-        extra = ""
+        extra = reklama.izoh(rek)
         if notes and not shared:
-            extra = "Lid rasm/video/post yubordi, lekin u bizning qaysi videomiz ekanini aniqlab bo'lmadi."
+            extra += "\nLid rasm/video/post yubordi, lekin u bizning qaysi videomiz ekanini aniqlab bo'lmadi."
         res = await brain.make_reply("dm", username, text or "(bo'sh xabar)", m, db.get_history(thread), extra)
         db.add_history(thread, "user", text)
         if res["skip"] or not res["reply"].strip():

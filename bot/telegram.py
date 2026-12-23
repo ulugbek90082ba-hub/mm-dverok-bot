@@ -409,6 +409,7 @@ async def _handle(text: str, chat_id: str):
                    f"{' (SINOV rejimi: Instagramga yubormaydi)' if ig.dry_run() else ''}\n"
                    f"Direct: {({'ok': '✅ ochiq', 'yopiq': '🚨 YOPIQ', 'xato': '⚠️ tekshirib bo`lmayapti'}).get(db.kv_get('direct_holat'), 'hali tekshirilmadi')}\n"
                    f"Kommentlar: {({'ok': '✅ ko`rinyapti', 'xato': '⚠️ tekshirib bo`lmayapti'}).get(db.kv_get('komment_holat'), 'hali tekshirilmadi')}\n"
+                   f"Reklama kommentlari: {(lambda r: 'hali tekshirilmadi' if not r else ('✅ ' if r['ok'] == r['jami'] else '⚠️ ') + str(r['ok']) + '/' + str(r['jami']) + ' reklama ko`rinyapti')(db.kv_get('reklama_holat'))}\n"
                    f"Oxirgi 24 soatda: {n} ta suhbat\n"
                    f"Tahlil qilingan videolar: {len(db.recent_media(1000))}\n"
                    f"Qo'shimcha qonunlar: {len(db.list_rules())}", chat_id)

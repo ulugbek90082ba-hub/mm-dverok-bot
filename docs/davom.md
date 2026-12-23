@@ -87,3 +87,7 @@
   "5 yil kafolat" guruh 120258607813120091 / reklama 120258607816380091;
   27-oktabr temir eshik (post 18114922628118600) guruh 120258607869920091 / reklama 120258607874590091.
 - 2-3 kundan keyin narxini solishtirish kerak. Botga havola tashlansa, video raqamini aytadi.
+- Reklamani tanish qo'shildi: bot/reklama.json (reklama nusxasi -> asl post, ad_id, reklama matni), bot/reklama.py.
+  Yangi reklama ochilsa yoki matni o'zgarsa, reklama.json ga ham yozish kerak. Reklama ostidagi kommentlar har 10 daqiqada tekshiriladi
+  (nazorat.tekshir_reklama); /holat da "Reklama kommentlari: N/N" ko'rinadi.
+- 18114922628118600 (27-oktabr) videosining ovoz matni hali yo'q, bot uni kadrlardan biladi.

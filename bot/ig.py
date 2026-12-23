@@ -392,6 +392,22 @@ async def recent_comments(pages: int = 3) -> list[dict]:
     return out
 
 
+async def post_comments(media_id: str, pages: int = 3) -> list[dict]:
+    """Bitta postning (masalan reklama nusxasining) kommentlari."""
+    data = await _get(f"{media_id}/comments", limit=50, fields=(
+        "id,text,timestamp,username,from,hidden,replies.limit(50){id,text,timestamp,username,from,hidden}"))
+    out = []
+    for page in range(pages):
+        out += [{**c, "media_id": media_id} for c in data.get("data", [])]
+        nxt = (data.get("paging") or {}).get("next")
+        if not nxt or page == pages - 1:
+            break
+        r = await _http.get(nxt)
+        _check(r, "comments")
+        data = r.json()
+    return out
+
+
 KERAKLI = ["pages_show_list", "instagram_basic", "instagram_manage_messages", "instagram_manage_comments",
            "pages_manage_metadata", "pages_read_engagement"]
 
