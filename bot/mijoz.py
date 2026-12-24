@@ -9,10 +9,21 @@ import time
 
 import httpx
 
-from . import config, db, eslatma
+from . import config, db, eslatma, ig
 
 log = logging.getLogger("mijoz")
 REEL = "https://www.instagram.com/reel/"
+ALBOM = 10  # Telegram bitta albomda ko'pi bilan 10 ta rasm/video qabul qiladi
+db.q("CREATE TABLE IF NOT EXISTS mijoz_media (id INTEGER PRIMARY KEY AUTOINCREMENT, bolim TEXT, turi TEXT, "
+     "file_id TEXT, izoh TEXT, ts REAL)")
+# Instagram'dagi videolar bot birinchi yonganda o'zi yuklab olinadi: (post, bo'lim, izoh)
+INSTADAN = [
+    ("18135173278810375", "temir12", "Temir eshik, 12 sm. 8 000 000 so'm, dostavka va ustanovka ichida"),
+    ("18114922628118600", "temirb", "Temir eshik. 8 000 000 so'm, dostavka va ustanovka ichida"),
+    ("18345491068278782", "mdf", "MDF eshiklar. 1 200 000 so'mdan, hammasi ichida"),
+    ("17969913332981366", "akfa7", "Akfa oyna-rom. 1 kv.m 950 000 so'mdan"),
+    ("18111834830222300", "akfa7", "Oyna-rom sifatini pul bilan tekshirish"),
+]
 SALOM = ("Assalomu alaykum! 👋 MM DVEROK'ga xush kelibsiz.\nEshik va oyna-romlar, Urganch. Xorazm bo'ylab o'rnatamiz.\n\n"
          "Sizga nima kerak? Pastdan tanlang 👇")
 
@@ -52,6 +63,10 @@ BOLIM = {
 RAQAM = ("📞 Raqam qoldirish", "raqam")
 
 
+def rasmlar(bolim: str) -> list[dict]:
+    return [dict(r) for r in db.q("SELECT * FROM mijoz_media WHERE bolim=? ORDER BY id", (bolim,))]
+
+
 def sahifa(kalit: str) -> tuple[str, list]:
     """Bo'lim matni va tugmalari: [[(yozuv, callback yoki havola)]]."""
     if kalit not in BOLIM:
@@ -59,7 +74,7 @@ def sahifa(kalit: str) -> tuple[str, list]:
         return SALOM, [[(BOLIM[k][0], k)] for k in bosh] + [[RAQAM]]
     _, matn, ichki, video, ota = BOLIM[kalit]
     tugma = [[(BOLIM[k][0], k)] for k in ichki]
-    if video:
+    if video and not rasmlar(kalit):
         tugma.append([("🎬 Videosini ko'rish", REEL + video + "/")])
     if not ichki:
         tugma.append([RAQAM])
@@ -82,6 +97,131 @@ async def _yoz(chat: str, matn: str, markup: dict | None = None):
                     **({"reply_markup": markup} if markup else {}))
     if not r.get("ok"):
         log.error("Mijozga yuborilmadi: %s", str(r)[:200])
+
+
+async def _albom(chat: str, media: list[dict]):
+    """1-10 ta rasm/video. Bittasi alohida, ko'pi albom bo'lib ketadi."""
+    if len(media) == 1:
+        m = media[0]
+        res = await _call("sendVideo" if m["turi"] == "video" else "sendPhoto", chat_id=chat,
+                          caption=m["izoh"] or "", **{m["turi"]: m["file_id"]})
+    else:
+        res = await _call("sendMediaGroup", chat_id=chat, media=[
+            {"type": m["turi"], "media": m["file_id"], "caption": m["izoh"] or ""} for m in media])
+    if not res.get("ok"):
+        log.error("Rasmlar yuborilmadi: %s", str(res)[:200])
+
+
+async def _bolim_korsat(chat: str, kalit: str, bosh: int = 0):
+    """Rasm-videolari bor bo'lim: avval albom, tagida narx va tugmalar."""
+    hammasi = rasmlar(kalit)
+    await _albom(chat, hammasi[bosh:bosh + ALBOM])
+    matn, tugma = sahifa(kalit)
+    qoldi = len(hammasi) - bosh - ALBOM
+    if qoldi > 0:
+        tugma = [[(f"📸 Yana ko'rish ({qoldi} ta)", f"yana:{kalit}:{bosh + ALBOM}")]] + tugma
+    await _yoz(chat, matn, klaviatura(tugma))
+
+
+# ---------------- EGASI: rasm va video qo'shish ----------------
+YORDAM = ("📸 KATALOGNI TO'LDIRISH (buni faqat siz ko'rasiz)\n\n"
+          "Shu yerga rasm yoki video tashlang, birdaniga 10 tagacha bo'ladi. Men qaysi bo'limga qo'yishni so'rayman, "
+          "bitta tugma bosasiz.\n\nTagiga izoh yozsangiz, mijoz ham ko'radi. Masalan: Cloud modeli, 1 800 000 so'm\n\n"
+          "/rasmlar — qo'yilganlarni ko'rish va o'chirish")
+_kutish: dict[str, asyncio.Task] = {}
+
+
+def _egasimi(chat: str) -> bool:
+    return bool(config.TELEGRAM_CHAT_ID) and chat == config.TELEGRAM_CHAT_ID
+
+
+def _barglar() -> list[str]:
+    """Rasm qo'yiladigan bo'limlar (ichki bo'limi yo'qlari)."""
+    return [k for k, b in BOLIM.items() if not b[2] and k != "manzil"]
+
+
+def _nomi(k: str) -> str:
+    b = BOLIM[k]
+    return b[0] if b[4] == "bosh" else f"{BOLIM[b[4]][0]}: {b[0]}"
+
+
+def _media_ol(msg: dict) -> dict | None:
+    izoh = (msg.get("caption") or "")[:900]
+    if msg.get("photo"):
+        return {"turi": "photo", "file_id": msg["photo"][-1]["file_id"], "izoh": izoh}
+    if msg.get("video"):
+        return {"turi": "video", "file_id": msg["video"]["file_id"], "izoh": izoh}
+    return None
+
+
+async def _qaysi_bolim(chat: str):
+    await asyncio.sleep(2)  # albom rasmlari bittalab keladi, hammasini kutamiz
+    n = len(db.kv_get("katalog_kutilyapti") or [])
+    if n:
+        await _yoz(chat, f"📥 {n} ta rasm/video keldi. Qaysi bo'limga qo'yay?",
+                   klaviatura([[(_nomi(k), f"qoy:{k}")] for k in _barglar()] + [[("❌ Bekor qilish", "qoy:-")]]))
+
+
+async def _egasi_tugma(chat: str, data: str):
+    amal, _, arg = data.partition(":")
+    if amal == "qoy":
+        kutgan = db.kv_get("katalog_kutilyapti") or []
+        db.kv_set("katalog_kutilyapti", [])
+        if arg not in _barglar():
+            await _yoz(chat, "❌ Bekor qilindi, hech narsa qo'yilmadi.")
+        elif not kutgan:
+            await _yoz(chat, "Bular allaqachon qo'yilgan. Yangi rasm tashlang.")
+        else:
+            for m in kutgan:
+                db.q("INSERT INTO mijoz_media(bolim, turi, file_id, izoh, ts) VALUES(?,?,?,?,?)",
+                     (arg, m["turi"], m["file_id"], m["izoh"], time.time()))
+            await _yoz(chat, f"✅ {len(kutgan)} ta qo'yildi: {_nomi(arg)}\nBu bo'limda jami {len(rasmlar(arg))} ta. "
+                             "Yana tashlayvering.", klaviatura([[("👀 Mijoz ko'zi bilan ko'rish", arg)]]))
+    elif amal == "roy" and arg in BOLIM:
+        for m in rasmlar(arg):
+            await _call("sendVideo" if m["turi"] == "video" else "sendPhoto", chat_id=chat, caption=m["izoh"] or "",
+                        reply_markup=klaviatura([[("🗑 O'chirish", f"och:{m['id']}")]]), **{m["turi"]: m["file_id"]})
+    elif amal == "och" and arg.isdigit():
+        db.q("DELETE FROM mijoz_media WHERE id=?", (int(arg),))
+        await _yoz(chat, "🗑 Katalogdan olindi.")
+
+
+async def _egasi_royxat(chat: str):
+    await _yoz(chat, "📂 Qaysi bo'limni ko'ramiz? Har birining tagida 🗑 tugmasi bo'ladi.",
+               klaviatura([[(f"{_nomi(k)} ({len(rasmlar(k))} ta)", f"roy:{k}")] for k in _barglar()]))
+
+
+_insta_qulf = asyncio.Lock()
+
+
+async def instadan_ol():
+    """Instagram videolarini egasining chatiga yuklab, katalogga qo'yadi. Har biri bir marta."""
+    async with _insta_qulf:
+        for post, bolim, izoh in INSTADAN:
+            if db.kv_get(f"katalog_insta:{post}"):
+                continue
+            try:
+                m = await ig.get_media(post)
+                fayl = await ig.download(m["media_url"])
+                if len(fayl) > 49 * 1024 * 1024:  # Telegram bot chegarasi 50 MB
+                    log.warning("Video katta, olinmadi: %s", post)
+                    db.kv_set(f"katalog_insta:{post}", "katta")
+                    continue
+                async with httpx.AsyncClient(timeout=180) as http:
+                    r = (await http.post(f"https://api.telegram.org/bot{config.MIJOZ_BOT_TOKEN}/sendVideo",
+                                         data={"chat_id": config.TELEGRAM_CHAT_ID, "disable_notification": "true",
+                                               "supports_streaming": "true",
+                                               "caption": f"✅ Katalogga qo'yildi: {_nomi(bolim)}\n{izoh}"},
+                                         files={"video": ("video.mp4", fayl, "video/mp4")})).json()
+                video = (r.get("result") or {}).get("video")
+                if not video:
+                    log.error("Video Telegramga yuklanmadi: %s", str(r.get("description"))[:200])
+                    continue
+                db.q("INSERT INTO mijoz_media(bolim, turi, file_id, izoh, ts) VALUES(?,?,?,?,?)",
+                     (bolim, "video", video["file_id"], izoh, time.time()))
+                db.kv_set(f"katalog_insta:{post}", True)
+            except Exception as e:
+                log.error("Instagram videosi olinmadi %s: %s", post, type(e).__name__)
 
 
 async def _bosh(chat: str):
@@ -125,6 +265,15 @@ async def yangilik(u: dict, egasiga):
     if cb:
         await _call("answerCallbackQuery", callback_query_id=cb["id"])
         kalit = cb.get("data") or "bosh"
+        if kalit.split(":")[0] in ("qoy", "roy", "och"):
+            if _egasimi(chat):
+                await _egasi_tugma(chat, kalit)
+            return
+        if kalit.startswith("yana:"):
+            _, bolim, bosh = kalit.split(":")
+            if bolim in BOLIM and bosh.isdigit() and rasmlar(bolim)[int(bosh):]:
+                await _bolim_korsat(chat, bolim, int(bosh))
+            return
         if kalit == "raqam":
             await _yoz(chat, "📞 Pastdagi tugmani bosing yoki raqamingizni yozib yuboring. Menejerimiz o'zi qo'ng'iroq qiladi.",
                        {"keyboard": [[{"text": "📞 Raqamimni yuborish", "request_contact": True}]],
@@ -132,6 +281,9 @@ async def yangilik(u: dict, egasiga):
             return
         if kalit in BOLIM and kalit != "manzil":
             db.kv_set(f"mijoz_bolim:{chat}", kalit)
+        if rasmlar(kalit):
+            await _bolim_korsat(chat, kalit)
+            return
         matn, tugma = sahifa(kalit)
         r = await _call("editMessageText", chat_id=chat, message_id=msg.get("message_id"), text=matn,
                         disable_web_page_preview=True, reply_markup=klaviatura(tugma))
@@ -139,6 +291,22 @@ async def yangilik(u: dict, egasiga):
             await _yoz(chat, matn, klaviatura(tugma))
         return
     frm, text = msg.get("from") or {}, (msg.get("text") or "").strip()
+    if _egasimi(chat):
+        m = _media_ol(msg)
+        if m:
+            db.kv_set("katalog_kutilyapti", (db.kv_get("katalog_kutilyapti") or []) + [m])
+            if chat in _kutish:
+                _kutish[chat].cancel()
+            _kutish[chat] = asyncio.create_task(_qaysi_bolim(chat))
+            return
+        if (msg.get("document") or {}).get("mime_type", "").startswith(("image/", "video/")):
+            await _yoz(chat, "Buni fayl qilib emas, oddiy rasm yoki video qilib yuboring, shunda mijozga chiroyli chiqadi.")
+            return
+        if text.startswith("/rasmlar"):
+            await _egasi_royxat(chat)
+            return
+        if text.startswith("/"):
+            await _yoz(chat, YORDAM)
     tel = _raqam(("+" + (msg["contact"].get("phone_number") or "").lstrip("+")) if msg.get("contact") else text)
     if tel:
         await _raqam_oldi(chat, frm, tel, "" if msg.get("contact") else text, egasiga)
@@ -165,6 +333,10 @@ async def forever(egasiga):
             await egasiga(f"✅ Mijozlar boti ishga tushdi: https://t.me/{me['username']}")
     except Exception as e:
         log.warning("Mijozlar boti sozlanmadi: %s", type(e).__name__)
+    if config.TELEGRAM_CHAT_ID:
+        if db.first_time("katalog_yordam"):
+            await _yoz(config.TELEGRAM_CHAT_ID, YORDAM)
+        yuklash = asyncio.create_task(instadan_ol())  # noqa: F841 (havola saqlansin, vazifa yo'qolmasin)
     offset = db.kv_get("mijoz_offset", 0)
     async with httpx.AsyncClient(timeout=70) as http:
         while True:
