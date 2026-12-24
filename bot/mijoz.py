@@ -669,10 +669,14 @@ async def instadan_ol():
         yangi = 0
         tayyor = list(TAYYOR)
         with open(os.path.join(os.path.dirname(__file__), "modellar.json"), encoding="utf-8") as f:
-            for m in json.load(f):  # egasi Claude'ga bergan modellar; bir marta kiritiladi, keyin /modellar dan tuzatadi
+            for m in json.load(f):  # egasi Claude'ga bergan modellar; fayl o'zgarsa yangilanadi
                 belgi = f"katalog_model:{m['bolim']}:{m['nomi']}"
-                if not db.kv_get(belgi):
+                matn = "|".join((m["narx"], m["razmer"], m["izoh"]))
+                bor = db.kv_get(belgi)
+                # yangi model yoki faylda ma'lumoti o'zgargan (egasi o'chirgan model qaytarilmaydi)
+                if not bor or (bor in BOLIM and db.kv_get(belgi + ":matn") != matn):
                     db.kv_set(belgi, _model_saqla(m["bolim"], m))
+                    db.kv_set(belgi + ":matn", matn)
                 if db.kv_get(belgi) in BOLIM:
                     tayyor += [(nom, db.kv_get(belgi), izoh) for nom, izoh in m["rasmlar"]]
         for nom, bolim, izoh in tayyor:
