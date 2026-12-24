@@ -6,7 +6,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 
 ## Temir eshiklar — umumiy qoida (egasidan)
 - Faqat fabrika (zavod) eshiklari sotiladi: Xitoy va Rossiya ishlab chiqarishi
-- NARX (egasi 2026-12-24 tasdiqlagan, o'zgarmas, har qanday temir eshik uchun): zavod temir eshiklar 7 500 000 so'mdan boshlanadi, o'rnatish bilan; aniq narx model va o'lchamga bog'liq. Eski videolar, tahlil yoki oldingi suhbatda 8 500 000 deyilgan bo'lsa ham, SHU narxni ayt
+- NARX (egasi 2026-12-24 kechqurun aytgan, eng oxirgisi): temir eshiklar 2 500 000 so'mdan 11 000 000 so'mgacha; aniq narx model va o'lchamga bog'liq. Eski videolar yoki oldingi suhbatda boshqa boshlang'ich narx aytilgan bo'lsa ham, SHU oraliqni ayt. Eng arzon eshikda o'rnatish narx ichidami, noma'lum: so'ralsa telefonga yo'naltir
 - Kafolat modelga qarab 1, 3 yoki 5 yil: asosan ruchka, zamok (qulf) va o'z-o'zidan chiqqan defektlarga
 - HAR BIR MODELNING kafolati, list qalinligi, nalichnik eni, eshikning haqiqiy o'lchamlari va boshqa funksiyalari
   o'sha model videosida aytiladi → mijoz qaysi video ostida yozgan bo'lsa, AYNAN o'sha videoning ma'lumotini ber.
@@ -20,7 +20,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 - Fabrika (zavod) eshigi
 - Shu model: 5 yil rasmiy kafolat (kafolat taloni), 20 yilgacha xizmat
 - Yetkazib berish + o'rnatish
-- Narx: yuqoridagi umumiy qoida (7 500 000 so'mdan)
+- Narx: shu 12 sm li zavod modeli 7 500 000 so'mdan, o'rnatish bilan (egasi aytgan); boshqa modellar uchun yuqoridagi umumiy oraliq
 
 ### Temir eshik Hazorasp videosi — 3-dek (media 18139918645647928)
 - 12 sm qalinlik, 12 nuqtadan qulflanadi; Engelberg oynalar + kalyonniy shisha bilan birga o'rnatilgan
@@ -69,8 +69,12 @@ Qo'llash: video nomi/izohi yoki ovozda "Akfa 6500 / Penta" aytilsa.
 - Sovuqni 85% ushlab qoladi; energiya tejovchi (kalyonniy) oynalar o'rnatiladi
 - Narxi: noma'lum → o'lcham so'rab, telefon/Direct'ga yo'naltirish
 
+### SURILMA (SURILADIGAN) TIZIM, termo seriya (egasidan)
+- Narx (egasi 2026-12-24): 3 400 000 so'mdan 6 700 000 so'mgacha, o'lcham va loyihaga bog'liq. 1 kv.m uchunmi yoki butun tizim uchunmi, noma'lum: buni o'zing qo'shma, o'lchamini so'ra
+- Profil tafsilotlari noma'lum → telefonga yo'naltirish
+
 ### MDF ichki eshiklar (BARCHA MDF videolar uchun umumiy qonun)
-- NARX (o'zgarmas, har qanday MDF eshik videosi ostida narx so'ralsa AYTILADI): MDF eshiklar donasi 1 200 000 so'mdan boshlanadi (egasi 2026-12-24 tasdiqlagan; eski videolarda 1 800 000 aytilgan bo'lsa ham, SHU narx to'g'ri); narx ichida korobka, nalichnik, ruchka, petlya, yetkazish va o'rnatish; aniq narx modelga va qoplamaga bog'liq; premium dizayn
+- NARX (o'zgarmas, har qanday MDF eshik videosi ostida narx so'ralsa AYTILADI): MDF eshiklar donasi 1 200 000 so'mdan 5 500 000 so'mgacha (egasi 2026-12-24 tasdiqlagan; eski videolarda 1 800 000 aytilgan bo'lsa ham, SHU narx to'g'ri); narx ichida korobka, nalichnik, ruchka, petlya, yetkazish va o'rnatish; aniq narx modelga va qoplamaga bog'liq; premium dizayn
 - Barcha MDF eshiklar fabrika (zavod) eshiklari: Rossiya va Xitoy; 50 xil assortiment
 - Laminat MDF eshik YO'Q (sotilmaydi)
 - Har model har xil materialdan; qoplamasi modelga qarab: shpon, ekoshpon, matoviy, kraska (krashenniy)
@@ -110,7 +114,7 @@ Qo'llash: video nomi/izohi yoki ovozda "Engelberg / Englberg / 7600 / 76" aytils
 - 3 qavat rezina: ko'cha tarafida 1; o'rtada asosiy katta rezina (85–90% himoyani beradi); rom zet qismining ichida 1
 - Kafolat: profilga 15 yil to'liq kafolat va servis
 - Dostavka va ustanovka ishlab chiqaruvchi tomondan qilib beriladi
-- Narx: o'lcham va loyihaga qarab 1 kv.m 1 900 000 – 2 200 000 so'm
+- Narx (egasi 2026-12-24): o'lcham va loyihaga qarab 1 kv.m 1 600 000 – 2 200 000 so'm
 - Katta hajmlarga mos: oyna-romning ochiladigan (zet) qismi bo'yi 170 sm gacha, eni 90 sm gacha to'liq ochiladi
 
 ## Kompaniya haqida

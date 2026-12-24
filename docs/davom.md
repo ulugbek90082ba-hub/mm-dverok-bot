@@ -103,3 +103,8 @@
 - MDF eshik narxi: egasi tasdiqladi, 1 200 000 so'mdan (oldin bazada 1 800 000 edi). kb.md to'g'rilandi.
 - Blok paytida soatlik Direct tekshiruvi: trig_016zrvY9KQUeYJpdjDw8MtVV (8:17-23:17). Blok ochilgach o'chirish kerak.
 - Temir eshik narxi: egasi tasdiqladi, 7 500 000 so'mdan (oldin 8 500 000 edi). kb.md to'g'rilandi, 8,5 mln deyilgan lidlarga yangi narx yozildi.
+- Narxlar (egasi, 21:40 dan keyin): temir eshik 2,5-11 mln; MDF 1,2-5,5 mln; Engelberg 1,6-2,2 mln; surilma tizim 3,4-6,7 mln. kb.md yangilandi.
+  Aniqlash kerak: surilma narxi 1 kv.m uchunmi; 2,5 mln lik temir eshikda o'rnatish ichidami; Engelberg Termo narxi.
+- ManyChat Pro sinovi yoqildi (39 $/oy). Birinchi to'lov 2027-01-07; kerak bo'lmasa 5-yanvargacha bekor qilish.
+  "Instagram Default Reply": o'zbekcha matn + 6 ta tugma (mahsulotlar), har biriga alohida javob. Hali yoqilmagan.
+  ManyChat yoki bot o'zi javob bera boshlagach, soatlik tekshiruvni o'chirish kerak.
