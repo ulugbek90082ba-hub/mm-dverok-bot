@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import logging
+import os
 import re
 import time
 
@@ -39,8 +40,48 @@ INSTADAN = [
 SALOM = ("Assalomu alaykum! 👋 MM DVEROK'ga xush kelibsiz.\nEshik va oyna-romlar, Urganch. Xorazm bo'ylab o'rnatamiz.\n\n"
          "Sizga nima kerak? Pastdan tanlang 👇")
 
+# Repodagi tayyor rasmlar (Akfa kompaniyasining rasmiy saytidan), bir marta yuklanadi
+TAYYOR = [("surilma1.jpg", "surilma", "Surilma tizim namunasi. Rasm: Akfa"), ("surilma2.jpg", "surilma", "Surilma tizim namunasi. Rasm: Akfa"),
+          ("surilma3.jpg", "surilma", "Surilma tizim namunasi. Rasm: Akfa"), ("rom1.jpg", "akfa65", "Rangli rom, namuna. Rasm: Akfa"),
+          ("rom2.jpg", "akfa65", "Rangli rom, namuna. Rasm: Akfa")]
+db.q("CREATE TABLE IF NOT EXISTS mijoz_model (id INTEGER PRIMARY KEY AUTOINCREMENT, bolim TEXT, nomi TEXT, narx TEXT, "
+     "razmer TEXT, izoh TEXT, ts REAL)")
+MODELLI = ("mdf", "temirb")  # modellar ro'yxati bo'ladigan bo'limlar
+MODEL_BET = 10
+
+
+class _Bolimlar(dict):
+    """Doimiy bo'limlar + egasi qo'shgan modellar: "m12" kaliti bazadagi 12-model."""
+
+    def _model(self, k):
+        m = db.q("SELECT * FROM mijoz_model WHERE id=?", (int(k[1:]),)) if re.fullmatch(r"m\d+", str(k)) else None
+        return dict(m[0]) if m else None
+
+    def __contains__(self, k):
+        return dict.__contains__(self, k) or self._model(k) is not None
+
+    def get(self, k, default=None):
+        return self[k] if k in self else default
+
+    def __missing__(self, k):
+        m = self._model(k)
+        if not m:
+            raise KeyError(k)
+        mdf = m["bolim"] == "mdf"
+        matn = f"🚪 {m['nomi'].upper()}\n\n💰 Narxi: {m['narx'] or 'raqamingizni qoldiring, menejerimiz aytadi'}"
+        if mdf:
+            matn += "\n✅ Ichida: korobka, nalichnik, ruchka, petlya, dostavka, ustanovka"
+        if m["razmer"]:
+            matn += f"\n📏 Eni: {m['razmer']} sm"
+            if mdf:
+                matn += "\n📐 Bo'yi: 200 sm. Devordagi joy eni eshikdan 8 sm katta, bo'yi 208–210 sm bo'lsin"
+        if m["izoh"]:
+            matn += f"\n\n{m['izoh']}"
+        return (m["nomi"] + (f", {m['narx']}" if m["narx"] else ""))[:60], matn, [], "", m["bolim"]
+
+
 # kalit: (tugma, matn, ichki bo'limlar, video, ota bo'lim). Narx o'zgarsa, faqat shu yerda o'zgaradi (kb.md bilan bir xil bo'lsin).
-BOLIM = {
+BOLIM = _Bolimlar({
     "temir": ("🚪 Temir eshik", "🚪 TEMIR ESHIKLAR\n\nHammasi zavod eshigi. Qaysi birini ko'rasiz?",
               ["temir12", "temirb"], "", "bosh"),
     "temir12": ("12 sm, 12 joydan qulflanadi", "🚪 TEMIR ESHIK, 12 sm\n\n💰 Narxi: 8 000 000 so'm\n"
@@ -71,7 +112,7 @@ BOLIM = {
                 "Raqamingizni qoldiring, menejerimiz o'lchamga qarab aniq hisoblab beradi.", [], "", "bosh"),
     "manzil": ("📍 Manzil va telefon", f"📍 MM DVEROK, Urganch shahri\n🚚 O'rnatish Xorazm bo'ylab\n\n📞 {config.PHONE}\n"
                "Telegram: t.me/mmdverok_akfa\nInstagram: instagram.com/mm.dverok", [], "", "bosh"),
-}
+})
 RAQAM = ("📞 Raqam qoldirish", "raqam")
 
 
@@ -82,17 +123,32 @@ def rasmlar(bolim: str) -> list[dict]:
                                   kalitlar)]
 
 
+def modellar(bolim: str) -> list[dict]:
+    return [dict(m) for m in db.q("SELECT * FROM mijoz_model WHERE bolim=? ORDER BY nomi", (bolim,))]
+
+
+def model_tugmalari(bolim: str, bosh: int = 0) -> list:
+    hammasi = modellar(bolim)
+    tugma = [[("🚪 " + BOLIM[f"m{m['id']}"][0], f"m{m['id']}")] for m in hammasi[bosh:bosh + MODEL_BET]]
+    if len(hammasi) > bosh + MODEL_BET:
+        tugma.append([(f"➡️ Yana modellar ({len(hammasi) - bosh - MODEL_BET} ta)", f"mdl:{bolim}:{bosh + MODEL_BET}")])
+    return tugma
+
+
 def sahifa(kalit: str) -> tuple[str, list]:
     """Bo'lim matni va tugmalari: [[(yozuv, callback yoki havola)]]."""
     if kalit not in BOLIM:
         bosh = [k for k, b in BOLIM.items() if b[4] == "bosh"]
         return SALOM, [[(BOLIM[k][0], k)] for k in bosh] + [[RAQAM]]
     _, matn, ichki, video, ota = BOLIM[kalit]
-    tugma = [[(BOLIM[k][0], k)] for k in ichki]
+    tugma = [[(BOLIM[k][0], k)] for k in ichki] + model_tugmalari(kalit)
+    modelli = bool(modellar(kalit))
+    if modelli:
+        matn += "\n\n📋 Modelni tanlang, rasmi, narxi va razmeri chiqadi 👇"
     if video and not rasmlar(kalit):
         tugma.append([("🎬 Videosini ko'rish", REEL + video + "/")])
     if not ichki:
-        if kalit != "manzil":
+        if kalit != "manzil" and not modelli:
             matn += "\n\n❤️ Sizga yoqdimi? Pastdan bosing 👇"
             tugma.append([(emoji, f"baho:{b}:{kalit}") for b, emoji in BAHO.items()])
         tugma.append([RAQAM])
@@ -142,9 +198,12 @@ async def _bolim_korsat(chat: str, kalit: str, bosh: int = 0):
 
 
 # ---------------- EGASI: rasm va video qo'shish ----------------
+MODEL_NAMUNA = "Cloud\n1 800 000\n60 70 80 90"
 YORDAM = ("📸 KATALOGNI TO'LDIRISH (buni faqat siz ko'rasiz)\n\n"
           "Shu yerga rasm yoki video tashlang, birdaniga 10 tagacha bo'ladi. Men qaysi bo'limga qo'yishni so'rayman, "
           "bitta tugma bosasiz.\n\nTagiga izoh yozsangiz, mijoz ham ko'radi. Masalan: Cloud modeli, 1 800 000 so'm\n\n"
+          "🚪 MODEL QO'SHISH: eshik rasmlarini tashlang, tagiga nomi, narxi va razmerini yozing, MDF ni bosing:\n"
+          f"{MODEL_NAMUNA}\n\n/modellar — modellar ro'yxati, tuzatish, qo'shish\n"
           "/rasmlar — qo'yilganlarni ko'rish va o'chirish\n"
           "/statistika — nechta odam kirdi, nimani ko'rdi, yoqdimi\n/mijozlar — kimlar kirgani")
 _kutish: dict[str, asyncio.Task] = {}
@@ -161,6 +220,8 @@ def _barglar() -> list[str]:
 
 def _nomi(k: str) -> str:
     b = BOLIM[k]
+    if k[1:].isdigit():
+        return f"{BOLIM[b[4]][0]}: {b[0].split(',')[0]}"
     return b[0] if b[4] == "bosh" else f"{BOLIM[b[4]][0]}: {b[0]}"
 
 
@@ -171,6 +232,83 @@ def _media_ol(msg: dict) -> dict | None:
     if msg.get("video"):
         return {"turi": "video", "file_id": msg["video"]["file_id"], "izoh": izoh}
     return None
+
+
+NARX_RE = re.compile(r"\d{1,3}(?:[ .,]\d{3}){1,3}|\d{6,}|\d+(?:[.,]\d+)?\s*(?:mln|млн|million)", re.I)
+
+
+def model_oqi(text: str, mdf: bool = True) -> dict | None:
+    """Egasi yozgan matndan model: birinchi qator nomi, keyin narxi, razmerlari va qo'shimcha gap."""
+    text = re.sub(r"\bnarxi?\s*:?\s*|\brazmer\w*\s*:?\s*|\s*(?:so['ʻʼ’`]?m|сум|сўм|sum)(?:dan|дан)?\b", " ", (text or "").strip(), flags=re.I)
+    m = NARX_RE.search(text)
+    narx = ""
+    if m:
+        narx = m.group(0).strip()
+        if re.search(r"[a-zа-я]", narx, re.I):
+            narx = str(round(float(re.match(r"[\d.,]+", narx).group(0).replace(",", ".")) * 1_000_000))
+        narx = f"{int(re.sub(r'[^0-9]', '', narx)):,}".replace(",", " ") + " so'm"
+        text = text[:m.start()] + "\n" + text[m.end():]
+    qator = [q.strip(" ,.;:-") for q in text.split("\n")]
+    qator = [q for q in qator if q]
+    if not qator:
+        return None
+    razmer, izoh = [], []
+    nomi = qator[0]
+    t = re.search(r"[\s,]+((?:\d{2,3}[\s,/]+)+\d{2,3})\s*(?:sm|см)?$", nomi)  # "Cloud 60 70 80" bitta qatorda
+    if t:
+        razmer, nomi = re.findall(r"\d{2,3}", t.group(1)), nomi[:t.start()].strip(" ,")
+    for q in qator[1:]:
+        if re.fullmatch(r"(?:\d{2,3}(?:\s*(?:sm|см))?[\s,/.+-]*(?:va\s+)?)+", q, re.I):
+            razmer += re.findall(r"\d{2,3}", q)
+        else:
+            izoh.append(q)
+    if not re.search(r"[^\W\d_]", nomi):
+        return None
+    return {"nomi": nomi[:40], "narx": narx, "razmer": ", ".join(dict.fromkeys(razmer)) or ("40, 60, 70, 80, 90" if mdf else ""),
+            "izoh": "\n".join(izoh)[:600]}
+
+
+def _model_saqla(bolim: str, m: dict) -> str:
+    """Shu nomli model bo'lsa yangilaydi, bo'lmasa qo'shadi. Kalitini qaytaradi."""
+    bor = next((x for x in modellar(bolim) if x["nomi"].lower() == m["nomi"].lower()), None)
+    if bor:
+        db.q("UPDATE mijoz_model SET narx=?, razmer=?, izoh=? WHERE id=?",
+             (m["narx"] or bor["narx"], m["razmer"] or bor["razmer"], m["izoh"] or bor["izoh"], bor["id"]))
+        return f"m{bor['id']}"
+    db.q("INSERT INTO mijoz_model(bolim, nomi, narx, razmer, izoh, ts) VALUES(?,?,?,?,?,?)",
+         (bolim, m["nomi"], m["narx"], m["razmer"], m["izoh"], time.time()))
+    return f"m{db.q('SELECT MAX(id) AS i FROM mijoz_model')[0]['i']}"
+
+
+def _kutganni_qoy(kalit: str, izohsiz: bool = False) -> int:
+    """Egasi tashlab, joyini kutayotgan rasmlarni bo'lim yoki modelga qo'yadi."""
+    kutgan = db.kv_get("katalog_kutilyapti") or []
+    db.kv_set("katalog_kutilyapti", [])
+    for m in kutgan:
+        db.q("INSERT INTO mijoz_media(bolim, turi, file_id, izoh, ts) VALUES(?,?,?,?,?)",
+             (kalit, m["turi"], m["file_id"], "" if izohsiz else m["izoh"], time.time()))
+    return len(kutgan)
+
+
+async def _model_tayyor(chat: str, kalit: str, soni: int):
+    await _yoz(chat, f"✅ Saqlandi: {_nomi(kalit)}\n📸 Rasmlari: {len(rasmlar(kalit))} ta"
+               + ("" if soni else "\n\nRasm qo'shish: rasmni tashlang va shu modelni tanlang.")
+               + "\n\nMijoz shunday ko'radi:\n\n" + BOLIM[kalit][1],
+               klaviatura([[("👀 Mijoz ko'zi bilan ko'rish", kalit)], [("✏️ Tuzatish", f"mtah:{kalit}"), ("🗑 O'chirish", f"moch:{kalit}")],
+                           [("➕ Yana model qo'shish", f"myan:{BOLIM[kalit][4]}")]]))
+
+
+async def _model_soraymiz(chat: str, bolim: str):
+    """Rasm modelli bo'limga tushdi: qaysi model?"""
+    izoh = next((m["izoh"] for m in db.kv_get("katalog_kutilyapti") or [] if m["izoh"]), "")
+    m = model_oqi(izoh, bolim == "mdf") if izoh else None
+    if m:  # rasm tagiga nomi va narxi yozilgan
+        kalit = _model_saqla(bolim, m)
+        await _model_tayyor(chat, kalit, _kutganni_qoy(kalit, izohsiz=True))
+        return
+    await _yoz(chat, "Qaysi model?", klaviatura(
+        [[("➕ Yangi model", f"myan:{bolim}")]] + [[("🚪 " + x["nomi"], f"mqoy:m{x['id']}")] for x in modellar(bolim)[-60:]]
+        + [[("Modelsiz, umumiy bo'limga", f"umum:{bolim}")], [("❌ Bekor qilish", "qoy:-")]]))
 
 
 async def _qaysi_bolim(chat: str):
@@ -185,6 +323,9 @@ async def _egasi_tugma(chat: str, data: str):
     amal, _, arg = data.partition(":")
     if amal == "qoy":
         kutgan = db.kv_get("katalog_kutilyapti") or []
+        if arg in MODELLI and kutgan:
+            await _model_soraymiz(chat, arg)
+            return
         db.kv_set("katalog_kutilyapti", [])
         if arg not in _barglar():
             await _yoz(chat, "❌ Bekor qilindi, hech narsa qo'yilmadi.")
@@ -196,6 +337,23 @@ async def _egasi_tugma(chat: str, data: str):
                      (arg, m["turi"], m["file_id"], m["izoh"], time.time()))
             await _yoz(chat, f"✅ {len(kutgan)} ta qo'yildi: {_nomi(arg)}\nBu bo'limda jami {len(rasmlar(arg))} ta. "
                              "Yana tashlayvering.", klaviatura([[("👀 Mijoz ko'zi bilan ko'rish", arg)]]))
+    elif amal == "umum" and arg in MODELLI:
+        await _yoz(chat, f"✅ {_kutganni_qoy(arg)} ta qo'yildi: {_nomi(arg)}")
+    elif amal == "mqoy" and arg in BOLIM:
+        await _model_tayyor(chat, arg, _kutganni_qoy(arg, izohsiz=True))
+    elif amal in ("myan", "mtah") and arg in BOLIM:
+        db.kv_set("katalog_model_kut", {"amal": amal, "kalit": arg, "ts": time.time()})
+        await _yoz(chat, ("➕ Yangi model" if amal == "myan" else f"✏️ {_nomi(arg)}") + ". Shunday yozib yuboring:\n\n" + MODEL_NAMUNA
+                   + "\n\n1-qator nomi, 2-qator narxi, 3-qator razmerlari. Qo'shimcha gap bo'lsa, tagidan yozasiz.")
+    elif amal == "moch" and arg in BOLIM:
+        await _yoz(chat, f"{_nomi(arg)} va uning {len(rasmlar(arg))} ta rasmi katalogdan o'chsinmi?",
+                   klaviatura([[("🗑 Ha, o'chir", f"moch2:{arg}"), ("Yo'q, qolsin", arg)]]))
+    elif amal == "moch2" and arg in BOLIM and arg[1:].isdigit():
+        db.q("DELETE FROM mijoz_media WHERE bolim=?", (arg,))
+        db.q("DELETE FROM mijoz_model WHERE id=?", (int(arg[1:]),))
+        await _yoz(chat, "🗑 Model o'chirildi.")
+    elif amal == "mroy" and arg in BOLIM:
+        await _model_tayyor(chat, arg, 1)
     elif amal == "roy" and arg in BOLIM:
         for m in rasmlar(arg):
             await _call("sendVideo" if m["turi"] == "video" else "sendPhoto", chat_id=chat, caption=m["izoh"] or "",
@@ -203,6 +361,35 @@ async def _egasi_tugma(chat: str, data: str):
     elif amal == "och" and arg.isdigit():
         db.q("DELETE FROM mijoz_media WHERE id=?", (int(arg),))
         await _yoz(chat, "🗑 Katalogdan olindi.")
+
+
+async def _egasi_matn(chat: str, text: str) -> bool:
+    """Egasi yangi model yoki tuzatish yozyaptimi? Saqlasa True."""
+    kut = db.kv_get("katalog_model_kut")
+    if not kut or time.time() - kut["ts"] > 1800 or text.startswith("/") or kut["kalit"] not in BOLIM:
+        return False
+    tuzatish = kut["amal"] == "mtah"
+    bolim = BOLIM[kut["kalit"]][4] if tuzatish else kut["kalit"]
+    m = model_oqi(text, bolim == "mdf")
+    if not m:
+        await _yoz(chat, "Nomini topolmadim. Shunday yozing:\n\n" + MODEL_NAMUNA)
+        return True
+    db.kv_set("katalog_model_kut", None)
+    if tuzatish:
+        kalit = kut["kalit"]
+        db.q("UPDATE mijoz_model SET nomi=?, narx=?, razmer=?, izoh=? WHERE id=?",
+             (m["nomi"], m["narx"], m["razmer"], m["izoh"], int(kalit[1:])))
+    else:
+        kalit = _model_saqla(bolim, m)
+    await _model_tayyor(chat, kalit, _kutganni_qoy(kalit, izohsiz=True))
+    return True
+
+
+async def _egasi_modellar(chat: str):
+    q = [[("➕ MDF model qo'shish", "myan:mdf")], [("➕ Temir eshik modeli qo'shish", "myan:temirb")]]
+    q += [[(f"{_nomi(k)} · 📸{len(rasmlar(k))}", f"mroy:{k}")] for b in MODELLI for k in [f"m{m['id']}" for m in modellar(b)]]
+    await _yoz(chat, "📋 MODELLAR\n\nTuzatish yoki o'chirish uchun modelni bosing." if len(q) > 2 else "📋 Hali model yo'q. Birinchisini qo'shamiz 👇",
+               klaviatura(q[:90]))
 
 
 async def _egasi_royxat(chat: str):
@@ -278,6 +465,16 @@ async def instadan_ol():
         aniq = {post: (bolim, izoh) for post, bolim, izoh in INSTADAN}
         qatorlar = {r["media_id"]: r for r in db.recent_media(200)}
         yangi = 0
+        for nom, bolim, izoh in TAYYOR:
+            if db.kv_get(f"katalog_tayyor:{nom}"):
+                continue
+            try:
+                with open(os.path.join(os.path.dirname(__file__), "rasm", nom), "rb") as f:
+                    if await _joyla("photo", f.read(), bolim, izoh):
+                        db.kv_set(f"katalog_tayyor:{nom}", True)
+                        yangi += 1
+            except Exception as e:
+                log.error("Tayyor rasm qo'yilmadi %s: %s", nom, type(e).__name__)
         for post in list(aniq) + [i for i in qatorlar if i not in aniq]:
             urinish = db.kv_get(f"katalog_urinish:{post}") or 0
             if db.kv_get(f"katalog_rasm:{post}") or urinish >= 3:
@@ -439,9 +636,15 @@ async def yangilik(u: dict, egasiga):
         if kalit.startswith("baho:"):
             await _baho(chat, cb.get("from") or {}, *kalit.split(":")[1:3], egasiga)
             return
-        if kalit.split(":")[0] in ("qoy", "roy", "och"):
+        if kalit.split(":")[0] in ("qoy", "roy", "och", "umum", "mqoy", "myan", "mtah", "moch", "moch2", "mroy"):
             if _egasimi(chat):
                 await _egasi_tugma(chat, kalit)
+            return
+        if kalit.startswith("mdl:"):
+            _, bolim, bosh = kalit.split(":")
+            if bolim in MODELLI and bosh.isdigit():
+                await _yoz(chat, f"📋 {_nomi(bolim)}: boshqa modellar 👇", klaviatura(
+                    model_tugmalari(bolim, int(bosh)) + [[RAQAM], [("⬅️ Orqaga", bolim), ("🏠 Bosh menyu", "bosh")]]))
             return
         if kalit.startswith("yana:"):
             _, bolim, bosh = kalit.split(":")
@@ -478,6 +681,11 @@ async def yangilik(u: dict, egasiga):
             return
         if (msg.get("document") or {}).get("mime_type", "").startswith(("image/", "video/")):
             await _yoz(chat, "Buni fayl qilib emas, oddiy rasm yoki video qilib yuboring, shunda mijozga chiroyli chiqadi.")
+            return
+        if text and not msg.get("contact") and await _egasi_matn(chat, text):
+            return
+        if text.startswith("/modellar"):
+            await _egasi_modellar(chat)
             return
         if text.startswith("/statistika"):
             await _yoz(chat, statistika()[:4000])
@@ -521,6 +729,9 @@ async def _savol(chat: str, frm: dict, text: str, egasiga):
         extra = ("Bu Instagram emas, Telegram'dagi MIJOZLAR KATALOG BOTI. Reklama va video haqida gapirma. Qisqa javob ber.\n"
                  + (f"MIJOZ HOZIR SHU BO'LIMNI KO'RYAPTI (narxni aynan shundan ayt):\n{sahifa(kalit)[0]}" if kalit in BOLIM
                     else "Mijoz hali bo'lim tanlamagan."))
+        bor = [BOLIM[f"m{m['id']}"][0] + (f" (eni {m['razmer']} sm)" if m["razmer"] else "") for b in MODELLI for m in modellar(b)]
+        if bor:
+            extra += "\nKATALOGDAGI MODELLAR (nomi, narxi):\n" + "\n".join(bor[:80])
         try:
             await _call("sendChatAction", chat_id=chat, action="typing")
             res = await brain.make_reply("dm", _kim(frm), text[:1500], None, db.get_history(thread), extra)
@@ -547,7 +758,8 @@ async def forever(egasiga):
             await _call("setMyCommands", scope={"type": "chat", "chat_id": config.TELEGRAM_CHAT_ID}, commands=[
                 {"command": c, "description": d} for c, d in (
                     ("start", "Bosh menyu"), ("statistika", "Nechta odam kirdi, nima yoqdi"),
-                    ("mijozlar", "Kimlar kirdi"), ("rasmlar", "Rasm va videolarni ko'rish, o'chirish"))])
+                    ("mijozlar", "Kimlar kirdi"), ("modellar", "Modellar: qo'shish, tuzatish"),
+                    ("rasmlar", "Rasm va videolarni ko'rish, o'chirish"))])
         # Start bosishdan oldin mijoz ko'radigan yozuv va profildagi qisqa izoh
         await _call("setMyDescription", description="MM DVEROK katalogi, Urganch 🚪🪟\n\nTemir eshik, MDF eshik, Akfa va Engelberg "
                     "oyna-romlar: rasmi, videosi va narxi. Xorazm bo'ylab yetkazib, o'rnatib beramiz.\n\nPastdagi START ni bosing 👇")
@@ -557,7 +769,7 @@ async def forever(egasiga):
     except Exception as e:
         log.warning("Mijozlar boti sozlanmadi: %s", type(e).__name__)
     if config.TELEGRAM_CHAT_ID:
-        if db.first_time("katalog_yordam"):
+        if db.first_time("katalog_yordam2"):
             await _yoz(config.TELEGRAM_CHAT_ID, YORDAM)
         yuklash = asyncio.create_task(instadan_ol())  # noqa: F841 (havola saqlansin, vazifa yo'qolmasin)
     offset = db.kv_get("mijoz_offset", 0)
