@@ -142,3 +142,4 @@
   Surilma va Akfa 6500 ga akfaaluminium.com rasmlari (bot/rasm, "Rasm: Akfa" deb yozilgan, namuna). Egasidan MDF modellar nomi, narxi, rasmi kutilyapti.
 - 25-dekabr: katalogda AVTOMATIK SARALASH: egasi rasmlarni aralash tashlaydi, Claude bo'limga ajratadi (mijoz_navbat), tanimaganini so'raydi.
   Seriyasi noma'lum rom "akfa" umumiyga tushadi. /rasmlar = sortirovka (ko'chirish, o'chirish). Rasmlar tushgach, egasi bilan modellarga ajratamiz.
+- Egasi Claude'ga bergan modellar bot/modellar.json + bot/rasm da (birinchisi: RD 3, NJ Doors, 2 000 000). Yangi model shu faylga qo'shiladi.

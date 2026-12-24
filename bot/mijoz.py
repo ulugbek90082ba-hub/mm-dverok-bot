@@ -667,7 +667,15 @@ async def instadan_ol():
         aniq = {post: (bolim, izoh) for post, bolim, izoh in INSTADAN}
         qatorlar = {r["media_id"]: r for r in db.recent_media(200)}
         yangi = 0
-        for nom, bolim, izoh in TAYYOR:
+        tayyor = list(TAYYOR)
+        with open(os.path.join(os.path.dirname(__file__), "modellar.json"), encoding="utf-8") as f:
+            for m in json.load(f):  # egasi Claude'ga bergan modellar; bir marta kiritiladi, keyin /modellar dan tuzatadi
+                belgi = f"katalog_model:{m['bolim']}:{m['nomi']}"
+                if not db.kv_get(belgi):
+                    db.kv_set(belgi, _model_saqla(m["bolim"], m))
+                if db.kv_get(belgi) in BOLIM:
+                    tayyor += [(nom, db.kv_get(belgi), izoh) for nom, izoh in m["rasmlar"]]
+        for nom, bolim, izoh in tayyor:
             if db.kv_get(f"katalog_tayyor:{nom}"):
                 continue
             try:
