@@ -69,7 +69,7 @@ Qo'llash: video nomi/izohi yoki ovozda "Akfa 6500 / Penta" aytilsa.
 - Narxi: noma'lum → o'lcham so'rab, telefon/Direct'ga yo'naltirish
 
 ### MDF ichki eshiklar (BARCHA MDF videolar uchun umumiy qonun)
-- NARX (o'zgarmas, har qanday MDF eshik videosi ostida narx so'ralsa AYTILADI): MDF eshiklar 1 800 000 so'mdan boshlanadi; aniq narx modelga va qoplamaga bog'liq; dobor va nalichniklar bilan o'rnatiladi; premium dizayn
+- NARX (o'zgarmas, har qanday MDF eshik videosi ostida narx so'ralsa AYTILADI): MDF eshiklar donasi 1 200 000 so'mdan boshlanadi (egasi 2026-12-24 tasdiqlagan; eski videolarda 1 800 000 aytilgan bo'lsa ham, SHU narx to'g'ri); narx ichida korobka, nalichnik, ruchka, petlya, yetkazish va o'rnatish; aniq narx modelga va qoplamaga bog'liq; premium dizayn
 - Barcha MDF eshiklar fabrika (zavod) eshiklari: Rossiya va Xitoy; 50 xil assortiment
 - Laminat MDF eshik YO'Q (sotilmaydi)
 - Har model har xil materialdan; qoplamasi modelga qarab: shpon, ekoshpon, matoviy, kraska (krashenniy)

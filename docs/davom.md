@@ -100,3 +100,5 @@
 - Blok sababi aniq: developers.facebook.com "Требуется подтверждение аккаунта" (необычные действия). Safari'da o'tmadi
   ("Продолжите на компьютере или в приложении Facebook"); kompyuterda yoki Facebook ilovasida tasdiqlash kerak.
 - Meta bloki paytida bot endi bitta tushunarli xabar yuboradi (ig.BLOK, nazorat.blok_ogoh, 3 soatda bir marta).
+- MDF eshik narxi: egasi tasdiqladi, 1 200 000 so'mdan (oldin bazada 1 800 000 edi). kb.md to'g'rilandi.
+- Blok paytida soatlik Direct tekshiruvi: trig_016zrvY9KQUeYJpdjDw8MtVV (8:17-23:17). Blok ochilgach o'chirish kerak.
