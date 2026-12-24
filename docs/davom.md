@@ -109,3 +109,5 @@
   "Instagram Default Reply": o'zbekcha matn + 6 ta tugma (mahsulotlar), har biriga alohida javob. Hali yoqilmagan.
   ManyChat yoki bot o'zi javob bera boshlagach, soatlik tekshiruvni o'chirish kerak.
 - Til qoidasi (egasi): lidlarga doim faqat o'zbekcha javob, ruscha umuman yo'q. brain.py 4-qoida, kb.md va soatlik tekshiruv shunga moslandi.
+- QATTIQ TOPSHIRIQ (egasi): har target videosiga faqat o'sha videoning ma'lumoti va narxi, o'zbekcha; narx aytilmagan bo'lsa eng kam-eng ko'p.
+  Umumiy ro'yxat yozilmaydi. brain.py 7-qoida va reklama.json matnlari shunga moslandi. ManyChat umumiy javobi (23:18 da yoqildi) buni qilmaydi.
