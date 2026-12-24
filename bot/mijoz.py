@@ -64,7 +64,10 @@ RAQAM = ("📞 Raqam qoldirish", "raqam")
 
 
 def rasmlar(bolim: str) -> list[dict]:
-    return [dict(r) for r in db.q("SELECT * FROM mijoz_media WHERE bolim=? ORDER BY id", (bolim,))]
+    """Bo'limning rasm-videolari; ichki bo'limlari bo'lsa (Temir, Akfa), ularniki ham birga."""
+    kalitlar = [bolim] + (BOLIM[bolim][2] if bolim in BOLIM else [])
+    return [dict(r) for r in db.q(f"SELECT * FROM mijoz_media WHERE bolim IN ({','.join('?' * len(kalitlar))}) ORDER BY id",
+                                  kalitlar)]
 
 
 def sahifa(kalit: str) -> tuple[str, list]:
