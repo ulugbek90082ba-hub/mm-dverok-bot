@@ -135,6 +135,7 @@ async def matn(turi: str, m: dict, qoshimcha: str = "") -> str:
     try:
         r = await brain.client.messages.create(model=config.CLAUDE_MODEL, max_tokens=400,
                                                messages=[{"role": "user", "content": prompt}])
+        brain.xarajat.yoz(r, "boshqa")
         return "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
     except Exception as e:
         log.exception("CRM matn xatosi: %s", e)

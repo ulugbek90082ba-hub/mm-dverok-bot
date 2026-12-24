@@ -40,6 +40,7 @@ COMMANDS = [
 HELP = """🤖 MM DVEROK bot paneli
 
 📋 /ilova — buyurtmalar ilovasi: mijoz, razmer, ish bosqichlari, to'lovlar
+💵 /xarajat — bot qancha pul sarflayapti: bugun, kecha, oy
 📘 /savdo — savdoni kuchaytirish qo'llanmasi (skript, aksiya, maslahatlar)
 📚 /baza — bilimlar bazasi: har bir mahsulot bo'yicha hamma ma'lumot
 🎬 /videolar — bot tahlil qilgan videolar
@@ -316,7 +317,7 @@ async def _handle(text: str, chat_id: str):
     # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
     _w = t.split(" ")[0].lower()
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
-                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo", "ilova"}:
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo", "ilova", "xarajat"}:
         t = "/" + t
     hv = re.fullmatch(r"https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:reel|reels|p|tv)/([\w-]+)/?(?:\?\S*)?", t)
     if hv:  # faqat havola tashlansa, post raqamini topib beramiz (target uchun kerak)
@@ -339,6 +340,9 @@ async def _handle(text: str, chat_id: str):
             [("👥 Lidlar", "lidlar"), ("📞 Raqamlar", "raqamlar")],
             [("📋 Ishlar rejasi", "ishlar"), ("👥 Mijozlar", "mijozlar")],
             [("📊 Hisobot", "hisobot"), ("ℹ️ Holat", "holat")]])
+    elif cmd == "/xarajat":
+        from . import xarajat
+        await send(xarajat.matn(), chat_id)
     elif cmd == "/ilova":
         await send("📋 Buyurtmalar ilovasi. Xodim qo'shish uchun unga ilova botini yuboring: u «Buyurtmalar» "
                    "tugmasini bossa, sizdan ruxsat so'raladi.", chat_id, buttons=ilova.havola())

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import anthropic
 
-from . import config, db, reklama
+from . import config, db, reklama, xarajat
 
 log = logging.getLogger("brain")
 client = anthropic.AsyncAnthropic()  # ANTHROPIC_API_KEY muhitdan olinadi
@@ -139,6 +139,7 @@ async def _call(messages, system, effort, max_tokens, schema=None, fast=False):
         log.warning("Fast mode ishlamadi (%s), oddiy tezlikda qayta urinamiz", type(e).__name__)
         kwargs.pop("speed")
         resp = await client.beta.messages.create(**kwargs)
+    xarajat.yoz(resp, "javob" if schema is REPLY_SCHEMA else "boshqa")
     if resp.stop_reason == "refusal":
         raise RuntimeError("Model javob berishdan bosh tortdi")
     return next((b.text for b in resp.content if b.type == "text"), "")

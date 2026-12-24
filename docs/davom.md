@@ -168,3 +168,6 @@
   kerak?" deb umumiy javob bergan. Windsor'da reklama biriktirmasi bo'sh ko'rinadi. Tekshirish kerak: webhook "referral" keladimi (ad_id reklama.json da bormi), nazorat orqali
   topilgan lidda referral yo'qligi. Yangi narxlardan (00:11) keyin reklamadan haqiqiy yangi lid kelmagan, video bo'yicha javob hali real lidda ko'rilmagan.
 - Windsor: hozir Trial; bot unga bog'liq emas. Render va Anthropic API balansi muhim. ManyChat 5-yanvargacha bekor qilinsin.
+- 25-dekabr 03:30: egasi "ekonomik variantga o'tkazamiz" dedi: tez rejim o'chirildi (CLAUDE_FAST standarti "0"), sarf hisoblagichi: bot/xarajat.py, Telegram /xarajat.
+  Taxmin: 75 javob/kun = ~1,5 $/kun, ~45 $/oy (oldin 2 barobar). Bir necha kundan keyin /xarajat va console bilan solishtirish. 1 soatlik kesh to'g'ri: lidlar orasi ko'pincha 5-60 daqiqa.
+- ManyChat eslatmasi har kuni 11:24, 14:24, 17:24, 20:24; egasi "o'chirdim" desa rejali ish o'chiriladi. Keyin ilovani mukammallashtirish.
