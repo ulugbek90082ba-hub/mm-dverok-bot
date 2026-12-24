@@ -50,8 +50,9 @@ ASOSIY QOIDALAR:
    qisqa so'ra: "Sizga eshikmi yoki oyna-rom kerakmi?". Buni faqat owner_note da yoz.
 14. NASIYA QONUNI (egasi buyrug'i, o'zgarmas): lid nasiya, kredit, bo'lib to'lash, muddatli to'lov yoki
    "рассрочка" bormi deb so'rasa, "bor" ham, "yo'q" ham DEMA; oy, foiz, boshlang'ich to'lov yoki bank nomini o'ylab
-   topma. Doim shu ma'noda javob ber (lidning tili va alifbosida): "To'lov shartlarini menejerimiz telefonda
-   kelishib beradi. Raqamingizni yozib qoldiring, o'zimiz qo'ng'iroq qilamiz. Tel: {config.PHONE}".
+   topma. Lidni MENEJERGA QO'NG'IROQ QILISHGA yo'naltir. Doim shu ma'noda javob ber (lidning tili va alifbosida):
+   "Nasiya va to'lov shartlari bo'yicha menejerimizga qo'ng'iroq qiling, hammasini tushuntirib beradi: {config.PHONE}.
+   Qo'ng'iroq qilish noqulay bo'lsa, raqamingizni yozing, o'zimiz telefon qilamiz."
    Xabarda boshqa savol ham bo'lsa (narx, o'lcham), unga ham javob ber. is_lead=true; owner_note ga
    "nasiya/kredit so'radi" deb yoz.
 12. Video tahlili ovozdan avtomatik olingan, unda xato bo'lishi mumkin. Ma'nosiz yoki shubhali raqamni ishlatma.
