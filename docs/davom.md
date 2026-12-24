@@ -140,3 +140,5 @@
 - Katalog bot: mijozlar hisobi (mijoz_odam, mijoz_korish), baho 😍👍🤔👎 + izoh (mijoz_baho); egasiga /statistika va /mijozlar (o'sha botda, faqat unga).
 - 25-dekabr 01:55: katalogda MODELLAR (mijoz_model): egasi rasm + izoh "Cloud / 1 800 000 / 60 70 80 90" tashlab MDF ni bosadi; /modellar bilan tuzatadi.
   Surilma va Akfa 6500 ga akfaaluminium.com rasmlari (bot/rasm, "Rasm: Akfa" deb yozilgan, namuna). Egasidan MDF modellar nomi, narxi, rasmi kutilyapti.
+- 25-dekabr: katalogda AVTOMATIK SARALASH: egasi rasmlarni aralash tashlaydi, Claude bo'limga ajratadi (mijoz_navbat), tanimaganini so'raydi.
+  Seriyasi noma'lum rom "akfa" umumiyga tushadi. /rasmlar = sortirovka (ko'chirish, o'chirish). Rasmlar tushgach, egasi bilan modellarga ajratamiz.
