@@ -341,3 +341,4 @@ async def _report(channel, username, question, res, m, secs, extra=""):
         f"{icon} {channel}: @{username} ({secs:.1f} s){video}\n"
         f"❓ {question}\n💬 Javob: {res['reply']}{extra}{phone}\n📝 {res['owner_note']}"
     )
+    await telegram.narx_sora(m)

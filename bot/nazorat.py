@@ -280,6 +280,7 @@ async def tekshir_reklama(handle_comment):
     for r in reklama.ROYXAT:  # birinchi lid kutib qolmasin: video oldindan tahlil qilinadi
         if not db.get_media(r["post"]):
             await media.ensure_analyzed(r["post"], notify=False)
+        await telegram.narx_sora(db.get_media(r["post"]))
 
 
 # 2026-12-23 04:33-04:41 (Toshkent): bot videolarni tushunmay, "videoni ko'rmayapman" deb yozgan javoblar.

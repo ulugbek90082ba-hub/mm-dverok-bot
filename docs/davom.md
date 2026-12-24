@@ -121,3 +121,6 @@
 - YAKUNIY NARX QOIDASI (egasi): bitta video = shu videoda aytilgan to'liq ma'lumot + egasi aytgan bitta narx. Oraliq (falondan falongacha) yozilmaydi.
   Narx reklama.json "narx" da yoki Telegram /narx da (kv video_narx:<post>, ustun). Narx yo'q bo'lsa bot narx yozmaydi, raqam so'raydi.
   Egasidan kutilyapti: 5 ta target videosining narxi (27-oktabr temir eshik narxi yo'q; "5 yil kafolat" 7,5 mln yoki 8,5 mln).
+- KELISHUV (egasi): targetga yangi video yoqishdan OLDIN Claude egasidan shu videoning narxi va narx ichida nima borligini so'raydi, keyin saqlaydi.
+  Bot ham narxi yo'q video uchun Telegram'da o'zi so'raydi (narx_sora), egasi javobi saqlanadi va target o'chsa ham qoladi.
+  Videosiz kelgan Direct lidga so'ragan mahsulotining umumiy narxi aytiladi (oraliq mumkin).
