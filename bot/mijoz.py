@@ -3,6 +3,8 @@
 Butunlay alohida bot (MIJOZ_BOT_TOKEN), egasi paneliga (YORDAMCHI) qo'shilmaydi.
 """
 import asyncio
+import base64
+import json
 import logging
 import re
 import time
@@ -24,6 +26,8 @@ INSTADAN = [
     ("17969913332981366", "akfa7", "Akfa oyna-rom. 1 kv.m 950 000 so'mdan"),
     ("18111834830222300", "akfa7", "Oyna-rom sifatini pul bilan tekshirish"),
     ("18139918645647928", "engel", "Engelberg oyna-rom, kalyonniy shisha bilan. Hazoraspdagi ishimiz"),
+    ("18136642840816235", "akfa", "Akfa oyna-rom, premium seriya. Mijozimiz uyidagi ish"),
+    ("17895094023619207", "akfa", "Akfa oyna-rom. Mijozimiz uyidagi ish"),
     ("18139478848572897", "mdf", "Oq MDF eshiklar, ampir uslubi. Xonqadagi ishimiz"),
 ]
 SALOM = ("Assalomu alaykum! 👋 MM DVEROK'ga xush kelibsiz.\nEshik va oyna-romlar, Urganch. Xorazm bo'ylab o'rnatamiz.\n\n"
@@ -193,40 +197,107 @@ async def _egasi_tugma(chat: str, data: str):
 
 async def _egasi_royxat(chat: str):
     await _yoz(chat, "📂 Qaysi bo'limni ko'ramiz? Har birining tagida 🗑 tugmasi bo'ladi.",
-               klaviatura([[(f"{_nomi(k)} ({len(rasmlar(k))} ta)", f"roy:{k}")] for k in _barglar()]))
+               klaviatura([[(f"{_nomi(k)} ({len(rasmlar(k))} ta)", f"roy:{k}")] for k in BOLIM if k != "manzil"]))
 
 
 _insta_qulf = asyncio.Lock()
 
 
+async def _joyla(turi: str, fayl: bytes, bolim: str, izoh: str) -> bool:
+    """Faylni egasining chatiga yuklaydi (tagida 🗑 tugma) va katalog bo'limiga qo'yadi."""
+    async with httpx.AsyncClient(timeout=180) as http:
+        r = (await http.post(
+            f"https://api.telegram.org/bot{config.MIJOZ_BOT_TOKEN}/{'sendVideo' if turi == 'video' else 'sendPhoto'}",
+            data={"chat_id": config.TELEGRAM_CHAT_ID, "disable_notification": "true", "supports_streaming": "true",
+                  "caption": f"✅ Katalogga qo'yildi: {_nomi(bolim)}\n{izoh}".strip()},
+            files={turi: ("video.mp4", fayl, "video/mp4") if turi == "video" else ("rasm.jpg", fayl, "image/jpeg")})).json()
+    xabar = r.get("result") or {}
+    f = xabar.get(turi)
+    if not f:
+        log.error("Telegramga yuklanmadi: %s", str(r.get("description"))[:200])
+        return False
+    file_id = f[-1]["file_id"] if turi == "photo" else f["file_id"]
+    db.q("INSERT INTO mijoz_media(bolim, turi, file_id, izoh, ts) VALUES(?,?,?,?,?)", (bolim, turi, file_id, izoh, time.time()))
+    i = db.q("SELECT MAX(id) AS i FROM mijoz_media WHERE file_id=?", (file_id,))[0]["i"]
+    await _call("editMessageReplyMarkup", chat_id=config.TELEGRAM_CHAT_ID, message_id=xabar.get("message_id"),
+                reply_markup=klaviatura([[("🗑 Bu yerga mos emas, olib tashla", f"och:{i}")]]))
+    return True
+
+
+async def _video_joyla(post: str, bolim: str, izoh: str, fayl: bytes):
+    if db.kv_get(f"katalog_insta:{post}"):
+        return
+    if len(fayl) > 49 * 1024 * 1024:  # Telegram bot chegarasi 50 MB
+        db.kv_set(f"katalog_insta:{post}", "katta")
+    elif await _joyla("video", fayl, bolim, izoh):
+        db.kv_set(f"katalog_insta:{post}", True)
+
+
+TANLASH = """Sen MM DVEROK (eshik va oyna-rom do'koni) mijozlar katalogi uchun rasm tanlaysan. Instagram postining sarlavhasi,
+tahlili va raqamlangan kadrlari beriladi.
+1) bolim: ko'rsatilgan ASOSIY mahsulot qaysi bo'limga tegishli. Bo'limlar:
+%s
+Engelberg, Akfa 6500, Thermo 70 yoki surilma deb faqat sarlavha/tahlilda yoki kadrda shu nom aniq bo'lsa ayt. Oddiy oq/rangli plastik
+rom, seriyasi noma'lum: akfa7. 12 sm li deb aytilmagan temir eshik: temirb. Bir nechta mahsulot aralash, mahsulot ko'rinmaydigan yoki
+ishonching yo'q bo'lsa: yoq.
+2) rasmlar: katalogga yaraydigan 0-4 ta kadr raqami, eng chiroylisi birinchi. Faqat shu bo'limdagi mahsulot kadrda katta, tiniq va
+to'liq ko'ringan bo'lsin. Odam yuzi asosiy o'rinda bo'lgan, xira, qorong'i, katta yozuv/subtitr to'sib qo'ygan, chala qurilish axlati
+ko'ringan yoki bir-biriga juda o'xshash kadrlarni olma. Yaraydigani bo'lmasa, bo'sh qoldir."""
+
+
+async def _tanla(row: dict, kadrlar: list[bytes]) -> dict:
+    from . import brain
+    content = []
+    for n, k in enumerate(kadrlar):
+        content += [{"type": "text", "text": f"Kadr {n}:"},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                 "data": base64.b64encode(k).decode()}}]
+    content.append({"type": "text", "text": f"SARLAVHA: {row.get('caption') or '-'}\n\nTAHLIL:\n{(row.get('analysis') or '-')[:2500]}"})
+    raw = await brain._call(
+        [{"role": "user", "content": content}], TANLASH % "\n".join(f"- {k}: {_nomi(k)}" for k in _barglar()), "medium", 3000,
+        schema={"type": "object", "additionalProperties": False, "required": ["bolim", "rasmlar"], "properties": {
+            "bolim": {"type": "string", "enum": _barglar() + ["yoq"]},
+            "rasmlar": {"type": "array", "items": {"type": "integer"}}}})
+    return json.loads(raw)
+
+
 async def instadan_ol():
-    """Instagram videolarini egasining chatiga yuklab, katalogga qo'yadi. Har biri bir marta."""
+    """Katalogni Instagram'dan to'ldiradi: video va undan olingan eng yaxshi kadrlar. Har post bir marta ishlanadi."""
+    from . import media
     async with _insta_qulf:
-        for post, bolim, izoh in INSTADAN:
-            if db.kv_get(f"katalog_insta:{post}"):
+        aniq = {post: (bolim, izoh) for post, bolim, izoh in INSTADAN}
+        qatorlar = {r["media_id"]: r for r in db.recent_media(200)}
+        yangi = 0
+        for post in list(aniq) + [i for i in qatorlar if i not in aniq]:
+            urinish = db.kv_get(f"katalog_urinish:{post}") or 0
+            if db.kv_get(f"katalog_rasm:{post}") or urinish >= 3:
                 continue
+            db.kv_set(f"katalog_urinish:{post}", urinish + 1)
             try:
                 m = await ig.get_media(post)
-                fayl = await ig.download(m["media_url"])
-                if len(fayl) > 49 * 1024 * 1024:  # Telegram bot chegarasi 50 MB
-                    log.warning("Video katta, olinmadi: %s", post)
-                    db.kv_set(f"katalog_insta:{post}", "katta")
-                    continue
-                async with httpx.AsyncClient(timeout=180) as http:
-                    r = (await http.post(f"https://api.telegram.org/bot{config.MIJOZ_BOT_TOKEN}/sendVideo",
-                                         data={"chat_id": config.TELEGRAM_CHAT_ID, "disable_notification": "true",
-                                               "supports_streaming": "true",
-                                               "caption": f"✅ Katalogga qo'yildi: {_nomi(bolim)}\n{izoh}"},
-                                         files={"video": ("video.mp4", fayl, "video/mp4")})).json()
-                video = (r.get("result") or {}).get("video")
-                if not video:
-                    log.error("Video Telegramga yuklanmadi: %s", str(r.get("description"))[:200])
-                    continue
-                db.q("INSERT INTO mijoz_media(bolim, turi, file_id, izoh, ts) VALUES(?,?,?,?,?)",
-                     (bolim, "video", video["file_id"], izoh, time.time()))
-                db.kv_set(f"katalog_insta:{post}", True)
+                fayl = await ig.download(m.get("media_url") or m["thumbnail_url"])
+                video = m.get("media_type") == "VIDEO"
+                bolim, izoh = aniq.get(post, ("", ""))
+                if bolim and video:
+                    await _video_joyla(post, bolim, izoh, fayl)
+                kadrlar = await asyncio.to_thread(media._kadrlar, fayl, 14, 1080)
+                t = await _tanla(qatorlar.get(post) or m, kadrlar)
+                if not bolim and t["bolim"] in _barglar():
+                    bolim = t["bolim"]
+                    if video:
+                        await _video_joyla(post, bolim, "", fayl)
+                if bolim and t["bolim"] != "yoq":
+                    for n in list(dict.fromkeys(t["rasmlar"]))[:4]:
+                        if 0 <= n < len(kadrlar):
+                            yangi += await _joyla("photo", kadrlar[n], bolim, "")
+                            await asyncio.sleep(1)
+                db.kv_set(f"katalog_rasm:{post}", True)
             except Exception as e:
-                log.error("Instagram videosi olinmadi %s: %s", post, type(e).__name__)
+                log.error("Katalogga olinmadi %s: %s", post, type(e).__name__)
+        if yangi:
+            await _yoz(config.TELEGRAM_CHAT_ID, "📸 KATALOG TO'LDIRILDI\n\n" + "\n".join(
+                f"{'✅' if rasmlar(k) else '❗'} {_nomi(k)}: {len(rasmlar(k)) or 'bo`sh'}" for k in _barglar())
+                + "\n\nMos kelmagan rasm tagidagi 🗑 ni bosing. Bo'sh bo'limga rasmni shu yerga tashlang.")
 
 
 async def _bosh(chat: str):

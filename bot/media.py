@@ -51,7 +51,7 @@ async def transcribe(video: bytes) -> str:
         return r.json().get("text", "")
 
 
-def _kadrlar(video: bytes, soni: int = 10) -> list[bytes]:
+def _kadrlar(video: bytes, soni: int = 10, eni: int = 720) -> list[bytes]:
     """Videodan bir tekis oraliqda kadrlar (jpeg)."""
     with tempfile.TemporaryDirectory() as d:
         src = os.path.join(d, "v")
@@ -67,7 +67,7 @@ def _kadrlar(video: bytes, soni: int = 10) -> list[bytes]:
         for i in range(soni if uzunlik > 1 else 1):
             dst = os.path.join(d, f"{i}.jpg")
             subprocess.run(["ffmpeg", "-y", "-ss", f"{uzunlik * (i + 0.5) / soni:.2f}" if uzunlik > 1 else "0", "-i", src,
-                            "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-q:v", "4", dst],
+                            "-frames:v", "1", "-vf", f"scale='min({eni},iw)':-2", "-q:v", "4" if eni <= 720 else "2", dst],
                            capture_output=True, timeout=60)
             if os.path.exists(dst) and os.path.getsize(dst):
                 with open(dst, "rb") as f:
