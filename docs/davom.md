@@ -144,3 +144,6 @@
   Seriyasi noma'lum rom "akfa" umumiyga tushadi. /rasmlar = sortirovka (ko'chirish, o'chirish). Rasmlar tushgach, egasi bilan modellarga ajratamiz.
 - Egasi Claude'ga bergan modellar bot/modellar.json + bot/rasm da (birinchisi: RD 3, NJ Doors, 2 000 000). Yangi model shu faylga qo'shiladi.
 - MDF modellarida kafolat haqida YOZILMAYDI (egasi aytdi).
+- OSTATKA (bot/ostatka.py): NJ Doors "ostatka sklad" kanali YOPIQ (egasi admin emas). Ikki yo'l: egasi postlarni katalog botga forward qiladi
+  (24 soat amal qiladi) yoki kanal admini @mmdverok_katalog_bot ni admin qiladi (tahrirlar o'zi keladi, 7 kun). Mijozga faqat o'lchami
+  borligi aytiladi, soni va $ narxi emas. /ostatka egasiga.

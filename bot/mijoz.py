@@ -12,7 +12,7 @@ import time
 
 import httpx
 
-from . import config, db, eslatma, ig
+from . import config, db, eslatma, ig, ostatka
 
 log = logging.getLogger("mijoz")
 REEL = "https://www.instagram.com/reel/"
@@ -81,6 +81,9 @@ class _Bolimlar(dict):
             matn += f"\n📏 Eni: {m['razmer']} sm"
             if mdf:
                 matn += "\n📐 Bo'yi: 200 sm. Devordagi joy eni eshikdan 8 sm katta, bo'yi 208–210 sm bo'lsin"
+        bor = ostatka.bori(k, hamma_model())
+        if bor:
+            matn += f"\n\n✅ Ha, bu modelimizdan hozir bor: {bor}"
         if m["izoh"]:
             matn += f"\n\n{m['izoh']}"
         return (m["nomi"] + (f", {m['narx']}" if m["narx"] else ""))[:60], matn, [], "", m["bolim"]
@@ -131,6 +134,10 @@ def rasmlar(bolim: str) -> list[dict]:
 
 def modellar(bolim: str) -> list[dict]:
     return [dict(m) for m in db.q("SELECT * FROM mijoz_model WHERE bolim=? ORDER BY nomi", (bolim,))]
+
+
+def hamma_model() -> list[dict]:
+    return [m for b in MODELLI for m in modellar(b)]
 
 
 def model_tugmalari(bolim: str, bosh: int = 0) -> list:
@@ -459,6 +466,66 @@ async def _sarala(chat: str):
         ([[(f"❓ Tanimaganlarim ({noaniq} ta)", "noan:0")]] if noaniq else []) + [[(f"{_joy_nomi(k)} ({len(_ozi(k))} ta)", f"roy:{k}")] for k in joy[:40]]))
 
 
+async def _ostatka_hisobot(chat: str):
+    """Egasi postlarni ketma-ket forward qiladi: oxirgisidan keyin bitta hisobot."""
+    if _ostatka_qulf.locked():
+        return
+    async with _ostatka_qulf:
+        while time.time() - _oxirgi_ostatka < 4:
+            await asyncio.sleep(1)
+    modellar_ = hamma_model()
+    await _yoz(chat, ostatka.royxat(modellar_)[:4000])
+    for q in db.q("SELECT * FROM ostatka"):
+        await _ostatka_sora(chat, q["nomi"], q["kod"], modellar_)
+
+
+async def _ostatka_sora(chat: str, nomi: str, kod: str, modellar_: list[dict]):
+    """Kodi mos, rangi noaniq post: qaysi modelniki ekanini egasi bir marta aytadi."""
+    kalit, nomzod = ostatka.bog(nomi, modellar_)
+    if kalit or not nomzod or not db.first_time(f"ostatka_sora:{kod}:{','.join(str(m['id']) for m in nomzod)}"):
+        return
+    i = db.q("SELECT rowid AS i FROM ostatka WHERE kod=?", (kod,))[0]["i"]
+    await _yoz(chat, f"❓ Ostatkadagi «{nomi}» katalogdagi shu modelmi?", klaviatura(
+        [[(f"✅ Ha, {m['nomi']}", f"obog:{i}:m{m['id']}")] for m in nomzod[:8]] + [[("Yo'q, boshqa rang yoki model", f"obog:{i}:yoq")]]))
+
+
+_ostatka_qulf = asyncio.Lock()
+_oxirgi_ostatka = 0.0
+_ostatka_albom = ""
+
+
+async def _ostatka_forward(chat: str, msg: dict) -> bool:
+    """Egasi ostatka postini tashlagan bo'lsa saqlaydi (rasmi katalogga tushmaydi)."""
+    global _oxirgi_ostatka, _ostatka_albom
+    if msg.get("media_group_id") and msg["media_group_id"] == _ostatka_albom:
+        return True
+    post = ostatka.oqi(msg.get("caption") or msg.get("text") or "")
+    if not post:
+        return False
+    _ostatka_albom = msg.get("media_group_id") or ""
+    asl = ((msg.get("forward_origin") or {}).get("chat") or {}).get("id")
+    ostatka.saqla(*post, "kanal" if asl and asl == db.kv_get("ostatka_kanal") else "forward")
+    _oxirgi_ostatka = time.time()
+    if not _ostatka_qulf.locked():
+        _ishga(_ostatka_hisobot(chat))
+    return True
+
+
+async def _kanal_posti(msg: dict):
+    """Bot admin bo'lgan kanaldagi yangi yoki tahrirlangan post. Kanalni avval egasi tasdiqlaydi."""
+    post = ostatka.oqi(msg.get("caption") or msg.get("text") or "")
+    kanal = msg["chat"]["id"]
+    if not post or not config.TELEGRAM_CHAT_ID:
+        return
+    if kanal != db.kv_get("ostatka_kanal"):
+        if db.first_time(f"ostatka_kanal_sora:{kanal}"):
+            await _yoz(config.TELEGRAM_CHAT_ID, f"📦 «{msg['chat'].get('title')}» kanalidan ostatka kelyapti. Shu kanalga ishonaymi?",
+                       klaviatura([[("✅ Ha, ostatka shu kanaldan", f"okan:{kanal}")]]))
+        return
+    kod = ostatka.saqla(*post, "kanal")
+    await _ostatka_sora(config.TELEGRAM_CHAT_ID, post[0], kod, hamma_model())
+
+
 async def _rasm_keldi(chat: str, m: dict):
     global _oxirgi_rasm
     _oxirgi_rasm = time.time()
@@ -522,6 +589,16 @@ async def _egasi_tugma(chat: str, data: str, msg: dict):
         n = db.q("SELECT COUNT(*) AS n FROM mijoz_navbat WHERE holat='noaniq'")[0]["n"]
         await _yoz(chat, "✅ Tanimagan rasm qolmadi." if not n else "Shularni joylab bo'lgach, keyingisini bosing.",
                    klaviatura([[("➡️ Keyingisi", "noan:0")]]) if n else None)
+    elif amal == "obog":
+        i, _, kalit = arg.partition(":")
+        q = db.q("SELECT * FROM ostatka WHERE rowid=?", (int(i),)) if i.isdigit() else []
+        if q and (kalit in BOLIM or kalit == "yoq"):
+            db.kv_set(f"ostatka_bog:{q[0]['kod']}", kalit)
+            await tagini(klaviatura([[(f"✅ {_nomi(kalit)}" if kalit in BOLIM else "✅ Boshqa model, ulanmadi", kalit if kalit in BOLIM else "bosh")]]))
+    elif amal == "okan" and arg.lstrip("-").isdigit():
+        db.kv_set("ostatka_kanal", int(arg))
+        db.q("UPDATE ostatka SET manba='kanal' WHERE manba='forward' AND ts>?", (time.time() - 86400,))
+        await _yoz(chat, "✅ Ulandi. Kanalda qoldiq o'zgarsa, bot o'zi biladi. Ko'rish: /ostatka")
     elif amal == "mras" and arg in BOLIM:
         db.kv_set("katalog_rasm_joyi", {"kalit": arg, "ts": time.time()})
         await _yoz(chat, f"📸 {_nomi(arg)}\nShu modelning rasmlarini tashlang, hammasi to'g'ri shu yerga tushadi. Bo'lgach, tugmani bosing.",
@@ -838,6 +915,10 @@ async def _raqam_oldi(chat: str, frm: dict, tel: str, savol: str, egasiga):
 
 async def yangilik(u: dict, egasiga):
     """Bitta Telegram yangiligi: tugma, kontakt yoki matn."""
+    kanal = u.get("channel_post") or u.get("edited_channel_post")
+    if kanal:
+        await _kanal_posti(kanal)
+        return
     cb = u.get("callback_query")
     msg = u.get("message") or (cb or {}).get("message") or {}
     if msg.get("chat", {}).get("type") != "private":
@@ -850,7 +931,7 @@ async def yangilik(u: dict, egasiga):
         if kalit.startswith("baho:"):
             await _baho(chat, cb.get("from") or {}, *kalit.split(":")[1:3], egasiga)
             return
-        if kalit.split(":")[0] in ("roy", "roylar", "och", "koch", "koch2", "nqoy", "nyoq", "noan", "mras", "mtam", "myan", "mtah", "moch", "moch2", "mroy"):
+        if kalit.split(":")[0] in ("roy", "roylar", "och", "koch", "koch2", "nqoy", "nyoq", "noan", "obog", "okan", "mras", "mtam", "myan", "mtah", "moch", "moch2", "mroy"):
             if _egasimi(chat):
                 _ishga(_egasi_tugma(chat, kalit, msg))
             return
@@ -886,6 +967,8 @@ async def yangilik(u: dict, egasiga):
     frm, text = msg.get("from") or {}, (msg.get("text") or "").strip()
     await _tanish(chat, frm, egasiga)
     if _egasimi(chat):
+        if await _ostatka_forward(chat, msg):
+            return
         m = _media_ol(msg)
         if m:
             await _rasm_keldi(chat, m)
@@ -898,6 +981,9 @@ async def yangilik(u: dict, egasiga):
             return
         if text.startswith("/modellar"):
             await _egasi_modellar(chat)
+            return
+        if text.startswith("/ostatka"):
+            await _yoz(chat, ostatka.royxat(hamma_model())[:4000])
             return
         if text.startswith("/statistika"):
             await _yoz(chat, statistika()[:4000])
@@ -944,6 +1030,11 @@ async def _savol(chat: str, frm: dict, text: str, egasiga):
         bor = [BOLIM[f"m{m['id']}"][0] + (f" (eni {m['razmer']} sm)" if m["razmer"] else "") for b in MODELLI for m in modellar(b)]
         if bor:
             extra += "\nKATALOGDAGI MODELLAR (nomi, narxi):\n" + "\n".join(bor[:80])
+            omborda = [(m["nomi"], ostatka.bori(f"m{m['id']}", hamma_model())) for m in hamma_model()]
+            extra += ("\nHOZIR BOR O'LCHAMLAR:\n" + ("\n".join(f"{n}: {b}" for n, b in omborda if b) or "ma'lumot yo'q")
+                      + "\nMijoz \"bormi\" desa: shu ro'yxatda bo'lsa \"Ha, bu modelimizdan bor\" de va o'lchamini ayt. Ro'yxatda yo'q model "
+                      "yoki o'lchamni bor ham, yo'q ham dema: menejerimiz aniqlab aytadi, raqamini so'ra. Nechta qolganini, ombor, kanal "
+                      "yoki guruhni hech qachon tilga olma. Bir nechta dona kerak bo'lsa, sonini menejer tasdiqlaydi.")
         try:
             await _call("sendChatAction", chat_id=chat, action="typing")
             res = await brain.make_reply("dm", _kim(frm), text[:1500], None, db.get_history(thread), extra)
@@ -971,6 +1062,7 @@ async def forever(egasiga):
                 {"command": c, "description": d} for c, d in (
                     ("start", "Bosh menyu"), ("statistika", "Nechta odam kirdi, nima yoqdi"),
                     ("mijozlar", "Kimlar kirdi"), ("modellar", "Modellar: qo'shish, tuzatish"),
+                    ("ostatka", "Omborda nima bor (faqat sizga)"),
                     ("rasmlar", "Sortirovka: ko'chirish, o'chirish"))])
         # Start bosishdan oldin mijoz ko'radigan yozuv va profildagi qisqa izoh
         await _call("setMyDescription", description="MM DVEROK katalogi, Urganch 🚪🪟\n\nTemir eshik, MDF eshik, Akfa va Engelberg "
