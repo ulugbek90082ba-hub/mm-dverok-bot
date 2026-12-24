@@ -20,7 +20,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 - Fabrika (zavod) eshigi
 - Shu model: 5 yil rasmiy kafolat (kafolat taloni), 20 yilgacha xizmat
 - Yetkazib berish + o'rnatish
-- Narx: shu 12 sm li zavod modeli 7 500 000 so'mdan, o'rnatish bilan (egasi aytgan); boshqa modellar uchun yuqoridagi umumiy oraliq
+- Narx: shu 12 sm li zavod modeli 8 000 000 so'm, yetkazish va o'rnatish bilan (egasi 2026-12-25 aytgan); boshqa modellar uchun yuqoridagi umumiy oraliq
 
 ### Temir eshik Hazorasp videosi — 3-dek (media 18139918645647928)
 - 12 sm qalinlik, 12 nuqtadan qulflanadi; Engelberg oynalar + kalyonniy shisha bilan birga o'rnatilgan

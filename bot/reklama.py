@@ -21,6 +21,12 @@ def narx(post) -> str:
     return db.kv_get(f"video_narx:{post}") or (r or {}).get("narx") or ""
 
 
+def malumot(post) -> str:
+    """Egasi shu video uchun aytgan ma'lumot va javob ko'rsatmasi (lid reklamadan kelmagan bo'lsa ham)."""
+    r = next((r for r in ROYXAT if r["post"] == str(post)), None)
+    return f"\nSHU VIDEO MA'LUMOTI (egasi aytgan): {r['matn']}" if r and r.get("matn") else ""
+
+
 def asl(media_id):
     """Reklama nusxasi bo'lsa asl post raqami, bo'lmasa o'zi."""
     if not media_id:

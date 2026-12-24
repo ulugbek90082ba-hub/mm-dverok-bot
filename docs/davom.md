@@ -127,3 +127,6 @@
 - 25-dekabr 00:10: egasi: "23:56 dan kim yozsa, videosiga qarab javob ber". Avval yozgan lidlarga 7 kunlik jimlik olindi; YANGI_DAN dan oldingi
   xabarlarga baribir yozilmaydi. Xodim gaplashayotgan suhbatda ham lid yangi video/reklamadan so'rasa, bot shu video narxini aytadi.
 - Target videolari: 1 DgiHP6aIxYD, 2 DgmhItkIeme, 3 Dg2DmgYBl_C, 4 DgxOOdCIkDP, 5 De_5N8AufRP (egasi har biriga narx va ma'lumot aytadi).
+- 25-dekabr: egasi 5 ta video narxini aytdi (reklama.json): 1) 4-dekabr temir 8 mln; 2) 6-dekabr rom 950 000 dan, seriya/razmerga qarab, batafsil menejer;
+  3) 12-dekabr rom: bir xil gap "MM DVEROK'da shunday romlar ishlanadi" + raqam, narx so'ralsa 950 000 dan; 4) MDF umumiy ma'lumot + 1 200 000 dan;
+  5) 27-oktabr temir 8 mln + kafolat (yili aytilmagan, so'raldi).

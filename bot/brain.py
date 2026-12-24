@@ -40,6 +40,7 @@ ASOSIY QOIDALAR:
      "Assalomu alaykum! Shu Cloud modelimiz ... so'm. Ichida ruchkasi, petlyasi, dostavkasi, ustanovkasi, kafolati bilan.
      Raqamingizni yozing, ustamiz qo'ng'iroq qiladi. Tel: ..."
    - Boshqa turdagi mahsulotni (MDF videosida temir eshik yoki Akfa, va aksincha) lid o'zi so'ramasa, umuman tilga olma.
+   - Reklama ma'lumotida "JAVOB:" ko'rsatmasi bo'lsa, u shu video uchun egasining buyrug'i: javob shaklidan ustun, aynan bajar.
    - Narx OLDINGA berilgan "SHU VIDEO NARXI" qatoridan olinadi, aynan shuni yoz.
    - Video ma'lum bo'lsa, "falondan falongacha" degan ORALIQNI HECH QACHON yozma. Bazadagi oraliqlar faqat sen uchun ma'lumot.
    - "SHU VIDEO NARXI: aytilmagan" bo'lsa, narx yozma: ma'lumotlarni ayt va "aniq narxini menejerimiz hozir aytadi,
@@ -175,7 +176,8 @@ async def make_reply(channel: str, username: str, text: str, media: dict | None,
             f"Sarlavha: {media.get('caption') or ''}\nHavola: {media.get('permalink') or ''}\n"
             f"Video tahlili:\n{media.get('analysis') or '(tahlil yoq)'}"
         )
-        parts.append("SHU VIDEO NARXI: " + (reklama.narx(media.get("media_id")) or "aytilmagan"))
+        parts.append("SHU VIDEO NARXI: " + (reklama.narx(media.get("media_id")) or "aytilmagan")
+                     + reklama.malumot(media.get("media_id")))
     else:
         parts.append("VIDEO: aniqlanmadi (Direct xabar yoki video topilmadi). Savoldan mahsulotni aniqla, "
                      "noaniq bo'lsa qaysi mahsulot qiziqtirishini so'ra.")
