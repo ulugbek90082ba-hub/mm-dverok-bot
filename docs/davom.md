@@ -96,4 +96,6 @@
 - Meta bot ilovasini bloklagan: "API access blocked", code 200, subcode 5258005 (09:29 dan ham oldin). Direct ham, komment ham ishlamaydi.
   Egasi developers.facebook.com/apps dagi ogohlantirishni skrinshot qilishi kerak; ochilgach yangi kalit kerak bo'lishi mumkin.
 - Vaqtincha: Windsor orqali Direct o'qiladi (message_* maydonlari) va javob yuboriladi (reply_to_message). 10 ta lidga shunday javob yozildi.
-- SAVOL: kredit / bo'lib to'lash bormi? Egasidan so'raldi.
+- Nasiya/kredit savoli: egasi "telefonda kelishiladi" dedi. brain.py 14-qoida: bot bor ham, yo'q ham demaydi, raqam so'raydi.
+- Blok sababi aniq: developers.facebook.com "Требуется подтверждение аккаунта" (необычные действия). Safari'da o'tmadi
+  ("Продолжите на компьютере или в приложении Facebook"); kompyuterda yoki Facebook ilovasida tasdiqlash kerak.
