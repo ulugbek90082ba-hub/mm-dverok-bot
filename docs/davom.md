@@ -140,3 +140,7 @@
 - Katalog bot: mijozlar hisobi (mijoz_odam, mijoz_korish), baho 😍👍🤔👎 + izoh (mijoz_baho); egasiga /statistika va /mijozlar (o'sha botda, faqat unga).
 - 25-dekabr 01:55: katalogda MODELLAR (mijoz_model): egasi rasm + izoh "Cloud / 1 800 000 / 60 70 80 90" tashlab MDF ni bosadi; /modellar bilan tuzatadi.
   Surilma va Akfa 6500 ga akfaaluminium.com rasmlari (bot/rasm, "Rasm: Akfa" deb yozilgan, namuna). Egasidan MDF modellar nomi, narxi, rasmi kutilyapti.
+- 25-dekabr: TOPSHIRISH-QABUL QILISH BOTI (bot/topshir.py), qog'oz akt o'rniga. Usta: mijoz ma'lumoti, rasm, dumaloq video -> havola. Mijoz: raqamini
+  tasdiqlaydi, 4 ta bo'lim, ism-familiya, rozilik, yuzi + ish dumaloq videoda, baho, fikr, "Qabul qildim". Kamchilik bo'lsa ustaga qaytadi.
+  Yuz faqat KO'RINISHI tekshiriladi, kimligi emas. Token: Render'da TOPSHIR_BOT_TOKEN (alohida bot). Branch'da; main'ga egasi "ha" desa yuboriladi.
+  Taqlid sinovidan o'tdi, haqiqiy Telegram'da hali sinalmagan. Shablon matnini (4 ta bo'lim) egasi ko'rib chiqadi.

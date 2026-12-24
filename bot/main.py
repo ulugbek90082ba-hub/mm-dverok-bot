@@ -7,7 +7,7 @@ import time
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 
-from . import brain, config, crm, db, eslatma, ig, media, mijoz, nazorat, reklama, telegram
+from . import brain, config, crm, db, eslatma, ig, media, mijoz, nazorat, reklama, telegram, topshir
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # so'rov URL'larida token bor, log'ga chiqmasin
@@ -66,6 +66,7 @@ async def startup():
     _spawn(telegram.commands_forever())
     _spawn(telegram.evening_report_forever())
     _spawn(mijoz.forever(telegram.send))
+    _spawn(topshir.forever(telegram.send))
     _spawn(eslatma.forever(telegram.send))
     _spawn(crm.kunlik(telegram.send))
     _spawn(nazorat.forever(answer_dm, _dm_band, handle_comment))
@@ -88,7 +89,8 @@ async def privacy():
     # Meta ilovasini "Live" rejimga o'tkazish uchun maxfiylik siyosati sahifasi kerak
     return PlainTextResponse(
         "MM DVEROK maxfiylik siyosati. Biz Instagram orqali yozilgan xabar va kommentlarni faqat mijozga javob "
-        "berish va buyurtmani rasmiylashtirish uchun ishlatamiz. Ma'lumotlar uchinchi shaxslarga sotilmaydi. "
+        "berish va buyurtmani rasmiylashtirish uchun ishlatamiz. Telegram orqali ish qabul qilinganda ism, raqam va "
+        "video ish qabul qilinganining isboti sifatida saqlanadi. Ma'lumotlar uchinchi shaxslarga sotilmaydi. "
         f"Ma'lumotlaringizni o'chirish uchun qo'ng'iroq qiling: {config.PHONE}."
     )
 
