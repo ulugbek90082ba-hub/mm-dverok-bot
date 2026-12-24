@@ -130,3 +130,4 @@
 - 25-dekabr: egasi 5 ta video narxini aytdi (reklama.json): 1) 4-dekabr temir 8 mln; 2) 6-dekabr rom 950 000 dan, seriya/razmerga qarab, batafsil menejer;
   3) 12-dekabr rom: bir xil gap "MM DVEROK'da shunday romlar ishlanadi" + raqam, narx so'ralsa 950 000 dan; 4) MDF umumiy ma'lumot + 1 200 000 dan;
   5) 27-oktabr temir 8 mln + kafolat (yili aytilmagan, so'raldi).
+- 25-dekabr 00:50: 27-oktabr temir eshik 8 mln ichida dostavka va ustanovka bor (egasi tasdiqladi). Kafolat yili hali aytilmagan. Bot jonli ishladi (komment + Direct to'g'ri narx bilan).
