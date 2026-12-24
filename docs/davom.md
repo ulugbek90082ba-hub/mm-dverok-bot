@@ -147,3 +147,4 @@
 - OSTATKA (bot/ostatka.py): NJ Doors "ostatka sklad" kanali YOPIQ (egasi admin emas). Ikki yo'l: egasi postlarni katalog botga forward qiladi
   (24 soat amal qiladi) yoki kanal admini @mmdverok_katalog_bot ni admin qiladi (tahrirlar o'zi keladi, 7 kun). Mijozga faqat o'lchami
   borligi aytiladi, soni va $ narxi emas. /ostatka egasiga.
+- MDF bo'limi vitrina: avval har modelning rasmi (nomi va tugma), narxi va ma'lumoti faqat ichiga kirganda (egasining talabi).

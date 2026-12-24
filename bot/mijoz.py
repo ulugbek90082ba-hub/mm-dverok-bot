@@ -210,6 +210,29 @@ async def _bolim_korsat(chat: str, kalit: str, bosh: int = 0):
     await _yoz(chat, matn, klaviatura(tugma))
 
 
+VITRINA = 6  # bir betda nechta model rasmi
+
+
+async def _vitrina(chat: str, bolim: str, bosh: int = 0):
+    """Modelli bo'lim: har modelning rasmi va tagida bitta tugma. Narxi va ma'lumoti ichiga kirganda chiqadi."""
+    hammasi = modellar(bolim)
+    for m in hammasi[bosh:bosh + VITRINA]:
+        k = f"m{m['id']}"
+        rasm = next(iter(sorted(rasmlar(k), key=lambda x: x["turi"] != "photo")), None)
+        tugma = klaviatura([[(f"👀 {m['nomi']}: narxi va razmeri", k)]])
+        res = await _call("sendVideo" if rasm["turi"] == "video" else "sendPhoto", chat_id=chat, caption=f"🚪 {m['nomi']}",
+                          reply_markup=tugma, **{rasm["turi"]: rasm["file_id"]}) if rasm else {}
+        if not res.get("ok"):
+            await _yoz(chat, f"🚪 {m['nomi']}", tugma)
+    qoldi = len(hammasi) - bosh - VITRINA
+    tugma = [[(f"➡️ Yana modellar ({qoldi} ta)", f"mdl:{bolim}:{bosh + VITRINA}")]] if qoldi > 0 else []
+    if _ozi(bolim):
+        tugma.append([(f"📸 Boshqa rasm va videolar ({len(_ozi(bolim))} ta)", f"yana:{bolim}:0")])
+    ota = BOLIM[bolim][4]
+    await _yoz(chat, "👆 Qaysi eshik yoqdi? Tagidagi tugmani bosing: narxi, razmeri va boshqa rasmlari chiqadi.",
+               klaviatura(tugma + [[RAQAM], [("⬅️ Orqaga", ota)] + ([("🏠 Bosh menyu", "bosh")] if ota != "bosh" else [])]))
+
+
 # ---------------- EGASI: rasm va video qo'shish ----------------
 MODEL_NAMUNA = "Cloud\n1 800 000\n60 70 80 90"
 YORDAM = ("📸 KATALOGNI TO'LDIRISH (buni faqat siz ko'rasiz)\n\n"
@@ -938,8 +961,7 @@ async def yangilik(u: dict, egasiga):
         if kalit.startswith("mdl:"):
             _, bolim, bosh = kalit.split(":")
             if bolim in MODELLI and bosh.isdigit():
-                await _yoz(chat, f"📋 {_nomi(bolim)}: boshqa modellar 👇", klaviatura(
-                    model_tugmalari(bolim, int(bosh)) + [[RAQAM], [("⬅️ Orqaga", bolim), ("🏠 Bosh menyu", "bosh")]]))
+                await _vitrina(chat, bolim, int(bosh))
             return
         if kalit.startswith("yana:"):
             _, bolim, bosh = kalit.split(":")
@@ -955,6 +977,9 @@ async def yangilik(u: dict, egasiga):
             db.kv_set(f"mijoz_bolim:{chat}", kalit)
             if not _egasimi(chat):
                 db.q("INSERT INTO mijoz_korish(chat, bolim, ts) VALUES(?,?,?)", (chat, kalit, time.time()))
+        if modellar(kalit):
+            await _vitrina(chat, kalit)
+            return
         if rasmlar(kalit):
             await _bolim_korsat(chat, kalit)
             return
