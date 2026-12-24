@@ -389,14 +389,41 @@ async def yangilik(u: dict, egasiga):
     elif not text or text.startswith("/"):
         await _bosh(chat)
     else:
-        soat = f"mijoz_savol:{chat}:{int(time.time() // 3600)}"
-        n = (db.kv_get(soat) or 0) + 1
-        db.kv_set(soat, n)
-        if n <= 5:  # bitta odam egasini xabarga ko'mib tashlamasin
-            await egasiga(f"❓ Katalog botda savol\n👤 {_kim(frm)}\n{text[:500]}")
-        await _yoz(chat, "Savolingizni menejerimizga yetkazdik. Raqamingizni yozib qoldiring, o'zi qo'ng'iroq qiladi.\n"
-                         f"📞 {config.PHONE}")
-        await _bosh(chat)
+        t = asyncio.create_task(_savol(chat, frm, text, egasiga))  # javob 10 soniyacha yoziladi, boshqalar kutmasin
+        _savollar.add(t)
+        t.add_done_callback(_savollar.discard)
+
+
+_savollar: set = set()
+SAVOL_KUNIGA = 20  # bitta odamga bir kunda bot o'zi javob beradigan savollar
+
+
+async def _savol(chat: str, frm: dict, text: str, egasiga):
+    """Mijozning savoliga bot o'zi javob beradi, egasiga xabar boradi. Bo'lmasa, menejerga yo'naltiradi."""
+    from . import brain
+    kun = f"mijoz_savol:{chat}:{int(time.time() // 86400)}"
+    n = (db.kv_get(kun) or 0) + 1
+    db.kv_set(kun, n)
+    javob, izoh, thread = "", "", f"tg:{chat}"
+    if n <= SAVOL_KUNIGA and not db.kv_get("paused"):
+        kalit = db.kv_get(f"mijoz_bolim:{chat}") or ""
+        extra = ("Bu Instagram emas, Telegram'dagi MIJOZLAR KATALOG BOTI. Reklama va video haqida gapirma. Qisqa javob ber.\n"
+                 + (f"MIJOZ HOZIR SHU BO'LIMNI KO'RYAPTI (narxni aynan shundan ayt):\n{sahifa(kalit)[0]}" if kalit in BOLIM
+                    else "Mijoz hali bo'lim tanlamagan."))
+        try:
+            await _call("sendChatAction", chat_id=chat, action="typing")
+            res = await brain.make_reply("dm", _kim(frm), text[:1500], None, db.get_history(thread), extra)
+            javob, izoh = res["reply"].strip(), res["owner_note"]
+            db.add_history(thread, "user", text[:1500])
+            if javob:
+                db.add_history(thread, "assistant", javob)
+        except Exception as e:
+            log.error("Katalog savoliga javob chiqmadi: %s", type(e).__name__)
+    if n <= SAVOL_KUNIGA:
+        await egasiga(f"❓ Katalog botda savol\n👤 {_kim(frm)}\n{text[:500]}\n"
+                      + (f"💬 Bot javobi: {javob}\n📝 {izoh}" if javob else "⚠️ Bot javob bermadi, menejerga yo'naltirdi."))
+    await _yoz(chat, javob or "Savolingizni menejerimizga yetkazdik. Raqamingizni yozib qoldiring, o'zi qo'ng'iroq qiladi.\n"
+                              f"📞 {config.PHONE}", klaviatura([[RAQAM], [("🏠 Bosh menyu", "bosh")]]))
 
 
 async def forever(egasiga):
@@ -405,6 +432,10 @@ async def forever(egasiga):
     try:
         me = (await _call("getMe")).get("result") or {}
         await _call("setMyCommands", commands=[{"command": "start", "description": "Bosh menyu"}])
+        # Start bosishdan oldin mijoz ko'radigan yozuv va profildagi qisqa izoh
+        await _call("setMyDescription", description="MM DVEROK katalogi, Urganch 🚪🪟\n\nTemir eshik, MDF eshik, Akfa va Engelberg "
+                    "oyna-romlar: rasmi, videosi va narxi. Xorazm bo'ylab yetkazib, o'rnatib beramiz.\n\nPastdagi START ni bosing 👇")
+        await _call("setMyShortDescription", short_description=f"Eshik va oyna-romlar katalogi, narxlari. Urganch. {config.PHONE}")
         if me.get("username") and db.first_time(f"mijoz_bot:{me['username']}"):
             await egasiga(f"✅ Mijozlar boti ishga tushdi: https://t.me/{me['username']}")
     except Exception as e:

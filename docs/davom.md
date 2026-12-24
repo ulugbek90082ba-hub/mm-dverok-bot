@@ -136,3 +136,4 @@
 - 25-dekabr 01:30: mijozlar boti ishga tushdi (t.me/mmdverok_katalog_bot). Rasm/video qo'shish: EGASI o'sha botning o'ziga tashlaydi -> bo'lim tugmasi.
   /rasmlar bilan o'chiradi (mijoz_media jadvali). 5 ta target videosi Instagram'dan avtomatik yuklanadi (INSTADAN).
 - 25-dekabr 01:40: katalogni bot o'zi to'ldiradi (mijoz.instadan_ol): tahlil qilingan Instagram postlari -> Claude bo'lim va 0-4 ta kadr tanlaydi; har birining tagida egasiga 🗑.
+- 25-dekabr 01:28: katalog botda savolga Claude o'zi javob beradi (_savol). Branch'da tayyor, main'ga katalog to'lib bo'lgach yuboriladi (qayta yonish rasm olishni uzib qo'ymasin).
