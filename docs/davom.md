@@ -143,3 +143,4 @@
 - 25-dekabr: katalogda AVTOMATIK SARALASH: egasi rasmlarni aralash tashlaydi, Claude bo'limga ajratadi (mijoz_navbat), tanimaganini so'raydi.
   Seriyasi noma'lum rom "akfa" umumiyga tushadi. /rasmlar = sortirovka (ko'chirish, o'chirish). Rasmlar tushgach, egasi bilan modellarga ajratamiz.
 - Egasi Claude'ga bergan modellar bot/modellar.json + bot/rasm da (birinchisi: RD 3, NJ Doors, 2 000 000). Yangi model shu faylga qo'shiladi.
+- MDF modellarida kafolat haqida YOZILMAYDI (egasi aytdi).
