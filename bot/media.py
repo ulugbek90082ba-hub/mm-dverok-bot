@@ -131,7 +131,6 @@ async def ensure_analyzed(media_id: str, notify=True) -> dict | None:
                 "Xato bo'lsa, /qonun buyrug'i bilan to'g'rilang.",
                 buttons=[[("📣 Doimiy mijozlarga yuborish", f"igpush:{media_id}")]],
             )
-            await telegram.narx_sora(db.get_media(media_id))
         return db.get_media(media_id)
 
 

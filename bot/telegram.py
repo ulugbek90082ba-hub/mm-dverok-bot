@@ -98,8 +98,7 @@ def _chunks(text: str, size=3900):
     return out
 
 
-async def send(text: str, chat_id: str | None = None, buttons: list[list[tuple[str, str]]] | None = None,
-               javob_kut: str = ""):
+async def send(text: str, chat_id: str | None = None, buttons: list[list[tuple[str, str]]] | None = None):
     if not config.TELEGRAM_BOT_TOKEN:
         log.info("[telegram o'chiq] %s", text[:300])
         return
@@ -113,8 +112,6 @@ async def send(text: str, chat_id: str | None = None, buttons: list[list[tuple[s
             if buttons and i == len(parts) - 1:
                 payload["reply_markup"] = {"inline_keyboard": [
                     [{"text": t, "callback_data": d} for t, d in row] for row in buttons]}
-            if javob_kut and i == len(parts) - 1:
-                payload["reply_markup"] = {"force_reply": True, "input_field_placeholder": javob_kut}
             res = await _call("sendMessage", **payload)
             if not res.get("ok"):
                 log.error("Telegram rad etdi: %s", str(res)[:300])
@@ -236,50 +233,12 @@ async def narx_buyrugi(arg: str, chat_id: str):
         post, nomi = r["post"], r["nomi"]
     elif nima.isdigit() and len(nima) > 10:
         post = reklama.asl(nima)
-        nomi = next((r["nomi"] for r in reklama.ROYXAT if r["post"] == post), None) or (
-            (db.get_media(post) or {}).get("permalink") or nima)
+        nomi = next((r["nomi"] for r in reklama.ROYXAT if r["post"] == post), nima)
     if not post:
         await send("Video topilmadi. Ro'yxat: /narx", chat_id)
         return
     db.kv_set(f"video_narx:{post}", narx)
-    db.kv_set("narx_kutilyapti", {p: ts for p, ts in (db.kv_get("narx_kutilyapti") or {}).items() if p != str(post)})
     await send(f"✅ «{nomi}» narxi saqlandi: {narx}\nBot shu videodan yozganlarga shu narxni aytadi.", chat_id)
-
-
-NARX_SAVOL = "❓ SHU VIDEONING NARXINI AYTING"
-NARX_QAYTA = 12 * 3600
-
-
-async def narx_sora(m: dict | None):
-    """Narxi kiritilmagan video: egasidan so'raydi (bitta video uchun 12 soatda bir marta)."""
-    post = str((m or {}).get("media_id") or "")
-    if not post or reklama.narx(post) or time.time() - (db.kv_get(f"narx_soraldi:{post}") or 0) < NARX_QAYTA:
-        return
-    db.kv_set(f"narx_soraldi:{post}", time.time())
-    db.kv_set("narx_kutilyapti", {**(db.kv_get("narx_kutilyapti") or {}), post: time.time()})
-    nomi = next((r["nomi"] for r in reklama.ROYXAT if r["post"] == post), "")
-    await send(f"{NARX_SAVOL}\n\n🎬 {nomi or _video_title(m)}\n{m.get('permalink') or ''}\n\n"
-               "Necha pul va narx ichida nima bor? Shu xabarga javob qilib yozing, masalan:\n"
-               "1 800 000 so'm, ruchka, petlya, dostavka, ustanovka ichida, 1 yil kafolat\n\n"
-               f"Video raqami: {post}", javob_kut="Narxi va ichida nima borligi")
-
-
-async def _narx_javobi(msg: dict, chat_id: str) -> bool:
-    """Narx so'ralgan xabarga egasi javob yozdimi? Saqlasa True."""
-    text = (msg.get("text") or "").strip()
-    if not text or text.startswith("/") or not re.search(r"\d", text):
-        return False
-    asl = (msg.get("reply_to_message") or {}).get("text") or ""
-    kutilyapti = {p: ts for p, ts in (db.kv_get("narx_kutilyapti") or {}).items() if time.time() - ts < NARX_QAYTA}
-    q = re.search(r"Video raqami: (\d+)", asl) if asl.startswith(NARX_SAVOL) else None
-    if q:
-        post = q.group(1)
-    elif not asl and len(kutilyapti) == 1 and "?" not in text and re.match(r"\d[\d .,]*(000|mln|млн|million|so.?m|сум)", text, re.I):
-        post = next(iter(kutilyapti))  # "javob" tugmasini bosmay, narxni shunchaki yozgan
-    else:
-        return False
-    await narx_buyrugi(f"{post} {text}", chat_id)
-    return True
 
 
 # ---------------- LIDLAR / HISOBOT ----------------
@@ -669,8 +628,6 @@ async def commands_forever():
                                                  f"tashlasangiz, bot sizdan mijozlarga yuborishni so'raydi.", chat_id))
                     elif msg.get("contact"):
                         asyncio.create_task(_kontakt(msg["contact"], chat_id))
-                    elif msg.get("text") and await _narx_javobi(msg, chat_id):
-                        pass
                     elif msg.get("text"):
                         asyncio.create_task(_handle(msg["text"], chat_id))
             except Exception as e:
