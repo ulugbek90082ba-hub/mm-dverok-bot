@@ -91,3 +91,9 @@
   Yangi reklama ochilsa yoki matni o'zgarsa, reklama.json ga ham yozish kerak. Reklama ostidagi kommentlar har 10 daqiqada tekshiriladi
   (nazorat.tekshir_reklama); /holat da "Reklama kommentlari: N/N" ko'rinadi.
 - 18114922628118600 (27-oktabr) videosining ovoz matni hali yo'q, bot uni kadrlardan biladi.
+
+## 2026-12-24
+- Meta bot ilovasini bloklagan: "API access blocked", code 200, subcode 5258005 (09:29 dan ham oldin). Direct ham, komment ham ishlamaydi.
+  Egasi developers.facebook.com/apps dagi ogohlantirishni skrinshot qilishi kerak; ochilgach yangi kalit kerak bo'lishi mumkin.
+- Vaqtincha: Windsor orqali Direct o'qiladi (message_* maydonlari) va javob yuboriladi (reply_to_message). 10 ta lidga shunday javob yozildi.
+- SAVOL: kredit / bo'lib to'lash bormi? Egasidan so'raldi.
