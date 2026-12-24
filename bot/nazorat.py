@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import brain, db, ig, media, reklama, telegram
+from . import brain, config, db, ig, media, reklama, telegram
 
 log = logging.getLogger("nazorat")
 TZ = timezone(timedelta(hours=5))
@@ -17,7 +17,6 @@ ROYXAT = 7 * 86400         # eskiroqlari: 7 kungacha, egasiga ro'yxat
 TAKROR = 3 * 3600          # muammo davom etsa, qayta eslatish
 # Egasi (2026-12-24 23:45, Toshkent): bot faqat shu vaqtdan keyingi yangi lidlarga yozsin, eskilariga yozmasin.
 YANGI_DAN = 1798137900
-ESKI_JIM = 7 * 24          # eski suhbatda lid yana yozsa, bot shuncha soat aralashmaydi, faqat egasiga xabar beradi
 SINOVCHI = {"yurist_ush", "ulugbek_busines"}  # egasining sinov akkauntlari
 
 YOPIQ = ("🚨 Instagram Direct botga YOPIQ! Lidlarga javob yozilmayapti.\n\n"
@@ -113,17 +112,22 @@ async def _ulanish_xatosi(e: Exception):
                         f"Xato: {e if isinstance(e, ig.IGError) else type(e).__name__}")
 
 
-def _eskilarni_belgila(threads: list[dict]):
-    """Bir martalik: YANGI_DAN gacha boshlangan suhbatlarni egasiga qoldiradi."""
-    if db.kv_get("eski_suhbatlar_belgilandi"):
+def _belgini_ol(threads: list[dict]):
+    """Bir martalik: egasi "23:56 dan kim yozsa, videosiga qarab javob ber" dedi. Avval yozgan lidlarga qo'yilgan
+    7 kunlik jimlik olinadi; undan keyin yozib, javobsiz qolganlari shu tekshiruvda javob oladi."""
+    if db.kv_get("eski_belgi_olindi"):
         return
+    db.q("DELETE FROM takeover WHERE until>?", (time.time() + 13 * 3600,))
     for t in threads:
-        if min(m["ts"] for m in t["messages"]) >= YANGI_DAN:
-            continue
         f = next((m.get("from") or {} for m in t["messages"] if not _bizniki(m)), {})
-        if f.get("id") and f.get("username") not in SINOVCHI:
-            db.set_takeover(f"dm:{f['id']}", ESKI_JIM)
-    db.kv_set("eski_suhbatlar_belgilandi", True)
+        if not f.get("id") or t["messages"][0]["ts"] < YANGI_DAN:
+            continue
+        if _bizniki(t["messages"][0]):
+            if not db.was_sent_by_bot(t["messages"][0]["id"]):  # hozir xodim gaplashyapti
+                db.set_takeover(f"dm:{f['id']}", config.OWNER_TAKEOVER_HOURS)
+        elif db.kv_get("eski_suhbatlar_belgilandi") and min(m["ts"] for m in t["messages"]) < YANGI_DAN:
+            db.kv_set(f"dm_ketmadi:{f['id']}", True)
+    db.kv_set("eski_belgi_olindi", True)
 
 
 async def tekshir(answer_dm, band):
@@ -133,7 +137,7 @@ async def tekshir(answer_dm, band):
     except Exception as e:
         await _ulanish_xatosi(e)
         return
-    _eskilarni_belgila(threads)
+    _belgini_ol(threads)
     if db.kv_get("direct_holat") in ("yopiq", "xato"):
         await telegram.send("✅ Direct yana ochildi, bot xabarlarni ko'ryapti.")
     db.kv_set("direct_holat", "ok")

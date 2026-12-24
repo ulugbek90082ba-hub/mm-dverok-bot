@@ -124,3 +124,6 @@
 - KELISHUV (egasi): targetga yangi video yoqishdan OLDIN Claude egasidan shu videoning narxi va narx ichida nima borligini so'raydi, keyin saqlaydi.
   Bot egasidan narx SO'RAMAYDI (egasi xohlamadi): hammasi oldindan Claude bilan reklama.json ga kiritiladi, target o'chsa ham qoladi.
   Videosiz kelgan Direct lidga so'ragan mahsulotining umumiy narxi aytiladi (oraliq mumkin).
+- 25-dekabr 00:10: egasi: "23:56 dan kim yozsa, videosiga qarab javob ber". Avval yozgan lidlarga 7 kunlik jimlik olindi; YANGI_DAN dan oldingi
+  xabarlarga baribir yozilmaydi. Xodim gaplashayotgan suhbatda ham lid yangi video/reklamadan so'rasa, bot shu video narxini aytadi.
+- Target videolari: 1 DgiHP6aIxYD, 2 DgmhItkIeme, 3 Dg2DmgYBl_C, 4 DgxOOdCIkDP, 5 De_5N8AufRP (egasi har biriga narx va ma'lumot aytadi).

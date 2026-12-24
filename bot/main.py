@@ -178,6 +178,8 @@ async def handle_messaging(ev: dict, own_id: str):
     ref = ev.get("referral") or (msg or {}).get("referral") or (ev.get("postback") or {}).get("referral")
     if ref and sender and sender != own_id and not (msg or {}).get("is_echo"):
         _reklamadan(sender, ref)
+        if msg:
+            msg["_reklama"] = True
     if not msg:
         return
     recipient = str(ev.get("recipient", {}).get("id", ""))
@@ -228,7 +230,7 @@ async def _answer_dm_later(sender: str):
 
 
 def _shared_media_id(msgs):
-    for m in msgs:
+    for m in reversed(msgs):  # oxirgi yuborgan videosi
         for a in m.get("attachments", []) or []:
             p = a.get("payload") or {}
             if p.get("reel_video_id"):
@@ -256,7 +258,8 @@ async def answer_dm(sender: str, msgs: list[dict]):
     try:
         if db.kv_get("paused"):
             return
-        if db.owner_took_over(thread):
+        # Xodim gaplashayotgan bo'lsa ham, lid yangi video yoki reklamadan so'rasa, shu video narxini aytamiz
+        if db.owner_took_over(thread) and not (_shared_media_id(msgs) or any(x.get("_reklama") for x in msgs)):
             db.add_history(thread, "user", text)
             await telegram.send(f"👤 Direct (@{sender}) — siz o'zingiz gaplashyapsiz, bot aralashmadi:\n{text}")
             return
@@ -277,6 +280,12 @@ async def answer_dm(sender: str, msgs: list[dict]):
         user = await ig.get_user(sender)
         username = user.get("username") or sender
         extra = reklama.izoh(rek)
+        for boshqa in dict.fromkeys(_shared_media_id([x]) for x in msgs):
+            if boshqa and boshqa != shared:  # bir yo'la bir nechta video yuborgan
+                b = await media.ensure_analyzed(boshqa) or {}
+                extra += ("\nLID YANA BU VIDEONI HAM YUBORDI (uning ham narxini alohida ayt):\n"
+                          f"{(b.get('analysis') or b.get('caption') or '')[:900]}\n"
+                          f"SHU VIDEO NARXI: {reklama.narx(boshqa) or 'aytilmagan'}")
         if notes and not shared:
             extra += "\nLid rasm/video/post yubordi, lekin u bizning qaysi videomiz ekanini aniqlab bo'lmadi."
         res = await brain.make_reply("dm", username, text or "(bo'sh xabar)", m, db.get_history(thread), extra)
