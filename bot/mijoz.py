@@ -170,7 +170,8 @@ def sahifa(kalit: str) -> tuple[str, list]:
 
 
 def klaviatura(tugma: list) -> dict:
-    return {"inline_keyboard": [[{"text": t, **({"url": d} if d.startswith("http") else {"callback_data": d})}
+    return {"inline_keyboard": [[{"text": t, **({"url": d} if d.startswith("http") else {"web_app": {"url": d[4:]}} if d.startswith("app:")
+                                             else {"callback_data": d})}
                                  for t, d in qator] for qator in tugma]}
 
 

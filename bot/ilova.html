@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MM DVEROK buyurtmalar</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MM DVEROK"><meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="/ilova/icon.png"><link rel="icon" href="/ilova/icon.png">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:light;--bg:#fff;--soft:#eef3f3;--ink:#14201f;--dim:#5a6a69;--line:#d5dfde;--main:#0b5d63;--on:#fff;--hot:#c2410c;--hotbg:#fdeee5}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1717;--soft:#1a2525;--ink:#edf3f2;--dim:#9db0ae;--line:#2c3a3a;--main:#58b8bd;--on:#062022;--hot:#ff9a62;--hotbg:#3a2114}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{max-width:720px;margin:auto;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:10px}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0}p{margin:0}
+main{padding:16px 16px calc(150px + env(safe-area-inset-bottom))}
+.dim{color:var(--dim);font-size:14px}.hot{color:var(--hot);font-weight:600}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.btn{background:var(--main);color:var(--on);font-weight:600;padding:10px 18px;width:100%}
+.btn2{background:var(--soft);font-weight:600;padding:8px 14px}
+.btn2{flex:none}.link{color:var(--main);font-weight:600;padding:8px 0}
+button:disabled{opacity:.5}
+.link.hot,.btn2.hot{color:var(--hot)}.tip{background:var(--soft);padding:10px 12px;border-radius:10px;font-size:15px;margin-top:12px}
+/* bosqichlar chizig'i */
+.pipe{display:flex;gap:6px;overflow-x:auto;margin:14px -16px 6px;padding:2px 16px 8px;scrollbar-width:none}
+.pipe button{flex:none;padding:6px 14px;background:var(--soft);font-size:15px;white-space:nowrap}
+.pipe b{margin-left:6px}.pipe .on{background:var(--main);color:var(--on)}
+.search{width:100%;margin-top:14px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.item{display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);border-radius:0}
+.item strong{font-size:17px;overflow-wrap:anywhere}
+.bar{display:flex;gap:3px;margin:9px 0 7px}.bar i{flex:1;height:5px;border-radius:3px;background:var(--line)}.bar .d{background:var(--main)}.bar .n{background:var(--hot)}
+.empty{padding:48px 0;text-align:center}.empty h2{margin-bottom:6px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:6px 16px calc(8px + env(safe-area-inset-bottom));z-index:2}
+nav>div{max-width:688px;margin:auto;display:flex;gap:8px;align-items:center}
+nav button{flex:1 1 auto;min-width:max-content;padding:0 8px;white-space:nowrap;color:var(--dim);font-weight:600;font-size:15px}nav .on{color:var(--main);background:var(--soft)}
+nav .btn{width:auto;padding:0 16px;font-size:16px;color:var(--on)}
+section{padding:20px 0;border-bottom:1px solid var(--line)}section>.row{margin-bottom:8px}
+ol{list-style:none;margin:0;padding:0}
+ol li{position:relative;padding:0 0 14px 40px;color:var(--dim)}
+ol li::after{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}ol li:last-child::after{display:none}
+ol li>span{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:14px;font-weight:700}
+ol .d{color:var(--ink)}ol .d>span,ol .d::after{background:var(--main);color:var(--on)}
+ol .n{color:var(--ink)}ol .n>span{background:var(--hot);color:var(--bg)}ol .n strong{font-size:18px}
+.size{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.sum{font-variant-numeric:tabular-nums;white-space:nowrap}
+.total{font-size:20px;font-weight:700}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:720px;max-height:92dvh;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+form{padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
+label{display:grid;gap:5px;font-size:14px;color:var(--dim)}label>*{font-size:16px;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.three{display:grid;grid-template-columns:1fr 1fr .7fr;gap:10px}
+#toast{position:fixed;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top));max-width:600px;margin:auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:9;border:0}
+.note{background:var(--hotbg);color:var(--hot);padding:10px 12px;border-radius:10px;font-size:15px}
+@media(max-width:380px){nav>div{gap:3px}nav button{font-size:14px;padding:0 6px}nav .btn{font-size:14px;padding:0 10px}}
+</style>
+</head>
+<body>
+<main id="app"><div class="empty"><h2>Yuklanyapti</h2></div></main>
+<nav id="nav" hidden></nav>
+<dialog id="oyna"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const tg=window.Telegram?.WebApp, $=q=>document.querySelector(q);
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pul=n=>Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')+" so'm";
+const raqam=s=>String(s||'').replace(/\D/g,'');
+const telKor=t=>t?t.replace(/^\+998(\d\d)(\d{3})(\d\d)(\d\d)$/,'+998 $1 $2 $3 $4'):'';
+const p2=n=>String(n).padStart(2,'0');
+const bugun=(q=0)=>{const d=new Date();d.setDate(d.getDate()+q);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const vaqt=ts=>{const d=new Date(ts*1000);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+const sanaKor=s=>!s?'':s===bugun()?'bugun':s===bugun(1)?'ertaga':s.slice(8)+'.'+s.slice(5,7);
+const kech=b=>b.sana&&b.sana<bugun()&&!b.bekor&&b.bosqich<6;
+const MAH={'Temir eshik':'dona','MDF eshik':'dona','Akfa 7000 Quatro':'kvm','Akfa 6500 Penta':'kvm','Engelberg':'kvm','Thermo':'kvm','Surilma tizim':'kvm','Boshqa':'dona'};
+const TUMAN=['Urganch','Xiva','Xonqa','Gurlan','Shovot','Hazorasp',"Bog'ot",'Yangiariq','Yangibozor',"Qo'shko'pir","Tuproqqal'a",'Boshqa'];
+const NIMA=["Mijozga qo'ng'iroq qilib, o'lchov kunini kelishing","Borib o'lchang va razmerlarni shu yerga yozing","Narxni kelishib, avansni yozing","Razmer bo'yicha buyurtma tayyorlanadi","Yetkazib borib o'rnatiladi","Qolgan pul olinadi"];
+let S=null, tab='buyurtma', filtr='hammasi', qidir='', ochiq=null, band=false;
+
+/* Telefon ekraniga o'rnatilgan ilova: kalit havolaning # qismida turadi, serverga havola bilan ketmaydi */
+const xotira={ol(k){try{return localStorage.getItem(k)}catch{return null}},qoy(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const TG=!!tg?.initData, KALIT=TG?'':(location.hash.match(/^#k=([\w-]+)$/)?.[1]||xotira.ol('kalit')||'');
+if(KALIT)xotira.qoy('kalit',KALIT);
+const ornatilgan=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+const theme=()=>document.documentElement.dataset.theme=tg?.initData?tg.colorScheme:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+theme();tg?.onEvent?.('themeChanged',theme);tg?.ready?.();tg?.expand?.();
+const orqaga=()=>{ochiq=null;chiz()};
+tg?.BackButton?.onClick(()=>$('#oyna').open?$('#oyna').close():orqaga());
+
+let tt;const xabar=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;($('#oyna').open?$('#oyna'):document.body).append(t);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4500)};
+async function api(amal,d={}){
+  if(band)return false;band=true;document.querySelectorAll('.btn').forEach(b=>b.disabled=true);
+  try{
+    const r=await fetch('/ilova/api',{method:'POST',headers:{'content-type':'application/json','x-init-data':tg?.initData||'','x-kalit':KALIT},body:JSON.stringify({...d,amal})});
+    const j=await r.json();
+    if(!r.ok){if(j.holat){S=null;eshik(j.holat)}else xabar(j.xato);return false}
+    if(j.kalit)return j;
+    S=j;return j;
+  }catch{xabar("Internet yo'q yoki server javob bermadi. Qaytadan urining.");return false}
+  finally{band=false;document.querySelectorAll('.btn').forEach(b=>b.disabled=false)}
+}
+function eshik(h){
+  $('#oyna').close();$('#nav').hidden=true;
+  const m={kutmoqda:["Ruxsat so'raldi","Rahbar tasdiqlagach, ilovani qaytadan oching."],rad:["Ruxsat yo'q","Kirish uchun rahbarga murojaat qiling."],kirish:["Telegram orqali oching","MM DVEROK botiga kirib, pastdagi «Buyurtmalar» tugmasini bosing."]}[h];
+  $('#app').innerHTML=`<div class="empty"><h2>${m[0]}</h2><p class="dim">${m[1]}</p></div>`;
+}
+const egasi=()=>S.rol==='egasi';
+const top_=()=>S.buyurtmalar.find(b=>b.id===ochiq);
+
+/* ---------- ro'yxat ---------- */
+const mos=(b,f)=>f==='bekor'?b.bekor:f==='hammasi'?!b.bekor&&b.bosqich<6:!b.bekor&&b.bosqich===f;
+function chiz(){
+  if(!S)return;
+  const b=ochiq&&top_();
+  if(!b)ochiq=null;
+  tg?.BackButton?.[b?'show':'hide']();
+  $('#app').innerHTML=b?karta(b):tab==='lid'?lidlar():tab==='jamoa'?jamoa():royxat();
+  $('#nav').hidden=false;$('#nav').innerHTML='<div>'+(b?pastki(b):
+    [['buyurtma','Buyurtmalar'],...(egasi()?[['lid','Lidlar'+(S.lidlar.length?' '+S.lidlar.length:'')],['jamoa','Jamoa']]:[])].map(([k,n])=>`<button data-a="tab" data-v="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')
+    +'<button class="btn" data-a="yangi">+ Yangi</button>')+'</div>';
+}
+function qatorlar(){
+  const s=qidir.toLowerCase(),r=raqam(qidir);
+  const L=S.buyurtmalar.filter(b=>s?(b.ism+' '+b.tuman+' '+b.manzil+' №'+b.id).toLowerCase().includes(s)||r.length>2&&b.tel.includes(r):mos(b,filtr))
+    .sort((a,b)=>filtr===6||filtr==='bekor'?b.updated-a.updated:(a.sana||'9').localeCompare(b.sana||'9')||a.created-b.created);
+  return L.map(b=>`<button class="item" data-a="och" data-v="${b.id}">
+    <span class="row"><strong>${E(b.ism)}</strong><span class="${kech(b)?'hot':'dim'}">${kech(b)?'kechikdi, ':''}${sanaKor(b.sana)}</span></span>
+    <span class="bar">${NIMA.map((_,i)=>`<i class="${i<b.bosqich?'d':i===b.bosqich?'n':''}"></i>`).join('')}</span>
+    <span class="row"><span>${b.bekor?'Bekor qilingan':S.bosqichlar[b.bosqich]}</span>${b.qarz>0&&b.bosqich>2?`<span class="sum">qarz ${pul(b.qarz)}</span>`:''}</span>
+    <span class="dim">№${b.id}${b.tuman?', '+E(b.tuman):''}${b.razmer.length?', '+E([...new Set(b.razmer.map(r=>r.mahsulot))].join(', ')):''}</span></button>`).join('')
+    ||`<div class="empty"><h2>${s?'Topilmadi':filtr==='hammasi'?"Hali buyurtma yo'q":"Bu bosqichda buyurtma yo'q"}</h2>${!s&&filtr==='hammasi'?'<p class="dim">«+ Yangi» tugmasini bosib, birinchi mijozni yozing.</p>':''}</div>`;
+}
+function royxat(){
+  const F=[['hammasi','Hammasi'],...S.bosqichlar.map((n,i)=>[i,n]),['bekor','Bekor']];
+  const k=S.buyurtmalar.filter(kech).length;
+  return `<div class="row"><h1>Buyurtmalar</h1>${k?`<span class="hot">${k} ta kechikdi</span>`:''}</div>
+  ${TG&&!xotira.ol('ornatdi')?'<p class="tip">Ilovani telefon ekraniga qo\'yish mumkin. <button class="link" data-a="ornat">O\'rnatish</button></p>'
+   :!TG&&!ornatilgan&&!xotira.ol('ornatdi')?`<p class="tip">${/iPhone|iPad/.test(navigator.userAgent)?'Safari\'da pastdagi «Поделиться» (Ulashish) tugmasini bosing, keyin «На экран Домой».':'Brauzer menyusidan (⋮) «Добавить на главный экран»ni bosing.'} Ekranda MM DVEROK belgisi chiqadi. <button class="link" data-a="ornatdim">Tushunarli</button></p>`:''}
+  <input class="search" id="qidir" type="search" placeholder="Ism, telefon yoki tuman" aria-label="Qidirish" value="${E(qidir)}">
+  <div class="pipe">${F.map(([v,n])=>`<button data-a="filtr" data-v="${v}" class="${filtr===v?'on':''}">${n}<b>${S.buyurtmalar.filter(b=>mos(b,v)).length||''}</b></button>`).join('')}</div>
+  <div id="qatorlar">${qatorlar()}</div>`;
+}
+const lidlar=()=>`<h1>Raqam qoldirganlar</h1><p class="dim">Gaplashib, buyurtmaga aylantiring. Buyurtma ochilsa, bot bu raqamni qayta eslatmaydi.</p>`+
+  (S.lidlar.map(l=>`<section><div class="row"><strong>${E(l.username)}</strong><span class="dim">${vaqt(l.ts)}</span></div>
+  <p>${E(l.question)}</p><a class="link" href="tel:+998${E(l.phone)}">${E(telKor('+998'+l.phone))}</a> <span class="dim">${E(l.channel)}</span>
+  <div class="row" style="margin-top:10px"><button class="btn2" data-a="lidyoq" data-v="${l.id}">Olmadi</button><button class="btn" data-a="lidbor" data-v="${l.id}">Buyurtma ochish</button></div></section>`).join('')||`<div class="empty"><h2>Yangi raqam yo'q</h2></div>`);
+const jamoa=()=>`<h1>Jamoa</h1><p class="dim">Xodimga shu botni yuboring. U «Buyurtmalar» tugmasini bossa, sizga ruxsat so'rovi keladi. Xodim narx va to'lovlarni ko'rmaydi.</p>`+
+  (S.jamoa.map(j=>`<section class="row"><div><strong>${E(j.ism)}</strong><p class="dim">${j.username?'@'+E(j.username)+', ':''}${j.holat==='ishchi'?'ishlayapti':'ruxsat kutyapti'}</p></div>
+  <span>${j.holat==='kutmoqda'?`<button class="btn2" data-a="jha" data-v="${E(j.tg_id)}">Ruxsat</button> `:''}<button class="btn2 hot" data-a="jyoq" data-v="${E(j.tg_id)}">Chiqarish</button></span></section>`).join('')||`<div class="empty"><h2>Hali xodim yo'q</h2></div>`)+
+  '<p class="dim" style="margin-top:24px">Telefoningiz yo\'qolsa, ekranga o\'rnatilgan ilovadan chiqaring.</p><button class="link hot" data-a="chiqar">Telefonlarimdan chiqish</button>';
+
+/* ---------- bitta buyurtma ---------- */
+function karta(b){
+  const t={};b.tarix.forEach(x=>{if(x.bosqich!=null)t[x.bosqich-1]=x});
+  const qulf=b.bosqich>=3&&!egasi();
+  const kv=b.razmer.reduce((s,r)=>s+r.eni*r.boyi/1e4*r.soni,0);
+  return `${TG?'':'<button class="link" data-a="orqaga">Orqaga</button>'}
+  <div class="row"><h1>${E(b.ism)}</h1><button class="link" data-a="tahrir">Tuzatish</button></div>
+  <p class="dim">№${b.id}${b.tuman?', '+E(b.tuman):''}${b.manzil?', '+E(b.manzil):''}</p>
+  ${b.tel?`<a class="link" href="tel:${E(b.tel)}">${E(telKor(b.tel))}</a>`:''}${b.izoh?`<p style="white-space:pre-line">${E(b.izoh)}</p>`:''}
+  ${b.bekor?'<p class="note">Buyurtma bekor qilingan</p>':''}
+  <section><div class="row"><h2>Ish tartibi</h2>${egasi()&&b.bosqich&&!b.bekor?'<button class="link" data-a="bosqichorqa">Bir qadam orqaga</button>':''}</div>
+  <ol>${NIMA.map((n,i)=>`<li class="${i<b.bosqich?'d':i===b.bosqich?'n':''}"><span>${i<b.bosqich?'✓':i+1}</span><strong>${S.bosqichlar[i]}</strong>${
+    i<b.bosqich&&t[i]?`<p class="dim">${vaqt(t[i].ts)}, ${E(t[i].kim)}</p>`:i===b.bosqich?`<p>${n}</p>${b.sana?`<p class="${kech(b)?'hot':''}">Kuni: ${sanaKor(b.sana)}${kech(b)?', kechikdi':''}</p>`:''}`:''}</li>`).join('')}</ol></section>
+  <section><div class="row"><h2>Razmerlar</h2>${qulf?'':'<button class="link" data-a="razmer">+ Razmer</button>'}</div>
+  ${b.razmer.map(r=>`<button class="item" ${qulf?'disabled style="opacity:1"':`data-a="razmer" data-v="${r.id}"`}><span class="row"><span class="size">${r.eni} × ${r.boyi}</span><strong>${r.soni} ta</strong></span>
+    <span>${E(r.mahsulot)}${r.rang?', '+E(r.rang):''}${r.joy?', '+E(r.joy):''}</span>${r.izoh?`<p class="dim">${E(r.izoh)}</p>`:''}
+    ${egasi()?`<span class="row dim"><span>${r.narx?pul(r.narx)+(r.hisob==='kvm'?' / kv.m':' / dona'):'narx yozilmagan'}</span>${r.narx?`<span class="sum">${pul(r.summa)}</span>`:''}</span>`:''}</button>`).join('')||`<p class="dim">Razmer hali yozilmagan. Eni va bo'yi santimetrda.</p>`}
+  ${b.razmer.length?`<p class="dim" style="margin-top:10px">Jami ${b.razmer.reduce((s,r)=>s+r.soni,0)} ta, ${kv.toFixed(2)} kv.m</p>`:''}${qulf?`<p class="dim">Ish boshlangan, razmerni faqat rahbar o'zgartiradi.</p>`:''}</section>
+  ${egasi()?`<section><div class="row"><h2>Hisob</h2><button class="link" data-a="narx">Narxni kelishish</button></div>
+  <div class="row"><span>Umumiy narx</span><span class="total sum">${pul(b.jami)}</span></div>
+  ${b.narx!=null&&b.narx!==b.hisoblangan?`<div class="row dim"><span>Razmerlar bo'yicha</span><span class="sum">${pul(b.hisoblangan)}</span></div>`:''}
+  ${b.tolov.map(x=>`<div class="row"><span>${vaqt(x.ts)}${x.izoh?', '+E(x.izoh):''}</span><span class="sum">${pul(x.summa)} <button class="link" data-a="tolovochir" data-v="${x.id}" aria-label="To'lovni o'chirish">×</button></span></div>`).join('')}
+  <div class="row"><strong>${b.qarz<0?"Ortiqcha to'langan":'Qarz'}</strong><span class="total sum ${b.qarz>0?'hot':''}">${pul(Math.abs(b.qarz))}</span></div>
+  <button class="btn2" style="width:100%;margin-top:10px" data-a="tolov">To'lov yozish</button></section>`:''}
+  <section><h2>Tarix</h2>${b.tarix.slice().reverse().map(x=>`<p style="margin-top:8px">${E(x.matn)}<br><span class="dim">${vaqt(x.ts)}, ${E(x.kim)}</span></p>`).join('')}</section>
+  ${egasi()?`<button class="link hot" data-a="bekor">${b.bekor?'Buyurtmani qayta ochish':'Buyurtmani bekor qilish'}</button>`:''}`;
+}
+function pastki(b){
+  if(b.bekor||b.bosqich>5)return '<button class="btn2" data-a="orqaga">Ro\'yxatga qaytish</button>';
+  if(!egasi()&&(b.bosqich===2||b.bosqich===5))return '<button disabled>Bu bosqichni rahbar yopadi</button>';
+  return `<button class="btn" data-a="keyingi">${S.bosqichlar[b.bosqich]} tugadi</button>`;
+}
+
+/* ---------- oynalar ---------- */
+function oyna(html,saqla,tayyor){
+  const d=$('#oyna');document.body.append($('#toast'));d.innerHTML=`<form>${html}<button class="btn2" type="button" data-a="yop">Yopish</button></form>`;
+  const f=d.firstChild;
+  f.onsubmit=async e=>{e.preventDefault();if(await saqla(Object.fromEntries(new FormData(f)))){d.close();$('#toast').hidden=true;chiz();tg?.HapticFeedback?.notificationOccurred('success')}};
+  f.querySelectorAll('[data-pul]').forEach(i=>i.oninput=()=>{i.value=raqam(i.value).replace(/\B(?=(\d{3})+(?!\d))/g,' ')});
+  tayyor?.(f);if(!d.open)d.showModal();d.scrollTop=0;if(!$('#toast').hidden)d.append($('#toast'));
+}
+const inp=(n,l,v='',x='')=>`<label>${l}<input id="f_${n}" name="${n}" value="${E(v)}" ${x}></label>`;
+const tanla=(n,l,o,v)=>`<label>${l}<select id="f_${n}" name="${n}">${(o.includes(v)?o:[v,...o]).map(x=>`<option ${x===v?'selected':''}>${E(x)}</option>`).join('')}</select></label>`;
+const pulKor=n=>n?pul(n).replace(" so'm",''):'';
+const sanaMaydon=(v,l)=>inp('sana',l,v,'type="date"');
+function mijozOyna(b,lid){
+  const y=!b;b=b||{ism:'',tel:lid?'+998'+lid.phone:'',tuman:'',manzil:'',izoh:lid?lid.question:'',sana:''};
+  oyna(`<h2>${y?'Yangi buyurtma':'Mijoz ma\'lumoti'}</h2>${inp('ism','Mijoz ismi',b.ism,'required maxlength="80" autocomplete="off"')}
+  ${inp('tel','Telefon',telKor(b.tel),'type="tel" placeholder="90 123 45 67"')}${tanla('tuman','Tuman',['',...TUMAN],b.tuman)}${inp('manzil',"Manzil, mo'ljal",b.manzil,'maxlength="200"')}
+  ${sanaMaydon(b.sana,y?"Qo'ng'iroq kuni":(S.bosqichlar[b.bosqich]+' kuni'))}<label>Izoh<textarea id="f_izoh" name="izoh" rows="3" maxlength="1000">${E(b.izoh)}</textarea></label><button class="btn">Saqlash</button>`,
+  async v=>{const j=await api(y?'qosh':'ozgart',{...v,id:b.id,lid:lid?.id});if(j&&y){tab='buyurtma';ochiq=j.id;scrollTo(0,0)}return j});
+}
+function razmerOyna(b,r){
+  const y=!r,o=b.razmer.at(-1);r=r||{mahsulot:o?.mahsulot||'Temir eshik',eni:'',boyi:'',soni:1,rang:o?.rang||'',joy:'',izoh:'',narx:o?.narx||0,hisob:o?.hisob};
+  oyna(`<h2>${y?'Yangi razmer':'Razmer'}</h2>${tanla('mahsulot','Mahsulot',Object.keys(MAH),r.mahsulot)}
+  <div class="three">${inp('eni','Eni, sm',r.eni,'inputmode="decimal" required')}${inp('boyi',"Bo'yi, sm",r.boyi,'inputmode="decimal" required')}${inp('soni','Soni',r.soni,'inputmode="numeric" required')}</div>
+  <p class="dim" id="hisobla"></p>
+  <div class="two">${inp('rang','Rangi, modeli',r.rang,'maxlength="60"')}${inp('joy','Qaysi xona',r.joy,'maxlength="60"')}</div>
+  ${egasi()?`<div class="two">${inp('narx',"Narxi, so'm",pulKor(r.narx),'inputmode="numeric" data-pul')}<label>Hisob<select id="f_hisob" name="hisob"><option value="kvm">1 kv.m uchun</option><option value="dona">1 dona uchun</option></select></label></div>`:''}
+  ${inp('izoh','Izoh',r.izoh,'maxlength="500" placeholder="Ochilish tomoni, oyna turi"')}<button class="btn">Saqlash</button>${y?'':'<button class="btn2 hot" type="button" data-a="razmerochir" data-v="'+r.id+'">Razmerni o\'chirish</button>'}`,
+  v=>api('razmer',{...v,hisob:v.hisob||MAH[v.mahsulot],narx:raqam(v.narx),id:b.id,razmer:r.id}),
+  f=>{
+    const h=f.elements.hisob,son=x=>parseFloat(String(x.value).replace(',','.'))||0;
+    if(h)h.value=r.hisob||MAH[r.mahsulot]||'dona';
+    const k=()=>{const e=f.elements,a=son(e.eni),c=son(e.boyi),n=son(e.soni),kv=a*c/1e4*n;let t=kv?kv.toFixed(2)+' kv.m':"O'lchamlar santimetrda";
+      if(h&&kv&&+raqam(e.narx.value))t+=', '+pul((h.value==='kvm'?kv:n)*+raqam(e.narx.value));
+      if(a&&a<40&&c)t+=". Eni juda kichik, santimetrda yozdingizmi?";$('#hisobla').textContent=t};
+    f.elements.mahsulot.onchange=()=>{if(h)h.value=MAH[f.elements.mahsulot.value]||'dona';k()};
+    f.addEventListener('input',k);h&&(h.onchange=k);k();
+  });
+}
+function keyingiOyna(b){
+  const n=b.bosqich+1;
+  if(b.bosqich===1&&!b.razmer.length){xabar('Avval razmerni yozing.');return razmerOyna(b)}
+  if(egasi()&&b.bosqich===2&&b.jami<=0){xabar('Avval narxini yozing.');return narxOyna(b)}
+  if(egasi()&&b.bosqich===5&&b.qarz>0){xabar('Qarz qolgan: '+pul(b.qarz));return tolovOyna(b)}
+  oyna(`<h2>${S.bosqichlar[b.bosqich]} tugadimi?</h2>${b.bosqich===2&&!b.tolangan?'<p class="note">Avans hali yozilmagan.</p>':''}
+  <p>${n>5?'Buyurtma yopiladi.':'Keyingi ish: '+S.bosqichlar[n]+'. '+NIMA[n]+'.'}</p>${n<6?sanaMaydon('',S.bosqichlar[n]+' kuni'):''}<button class="btn">Ha, tugadi</button>`,
+  v=>api('keyingi',{...v,id:b.id,dan:b.bosqich}));
+}
+const narxOyna=b=>oyna(`<h2>Kelishilgan narx</h2><p class="dim">Razmerlar bo'yicha: ${pul(b.hisoblangan)}. Mijoz bilan boshqa narxga kelishgan bo'lsangiz, shu yerga yozing. Bo'sh qolsa, razmerlardan hisoblanadi.</p>${inp('narx',"Umumiy narx, so'm",pulKor(b.narx),'inputmode="numeric" data-pul')}<button class="btn">Saqlash</button>`,v=>api('narx',{id:b.id,narx:raqam(v.narx)}));
+const tolovOyna=b=>oyna(`<h2>To'lov yozish</h2><p class="dim">Qarz: ${pul(b.qarz)}</p>${inp('summa',"Summa, so'm",'','inputmode="numeric" data-pul required')}${inp('izoh','Izoh',b.tolov.length?'':'Avans','maxlength="200"')}<button class="btn">Saqlash</button>`,v=>api('tolov',{id:b.id,summa:raqam(v.summa),izoh:v.izoh}));
+const sora=(savol,ha,f)=>oyna(`<h2>${E(savol)}</h2><button class="btn">${ha}</button>`,f);
+
+const A={
+  ornat:async()=>{const j=await api('kalit');if(j){xotira.qoy('ornatdi',1);tg.openLink(location.origin+'/ilova#k='+j.kalit);chiz()}},
+  ornatdim:()=>{xotira.qoy('ornatdi',1);chiz()},chiqar:()=>sora("Hamma telefoningizdagi ilovadan chiqilsinmi?",'Ha, chiqish',()=>api('telefonlar_chiqar')),
+  tab:v=>{tab=v;chiz();scrollTo(0,0)},filtr:v=>{filtr=isNaN(v)?v:+v;qidir='';const x=$('.pipe').scrollLeft;chiz();$('.pipe').scrollLeft=x},
+  och:v=>{ochiq=+v;chiz();scrollTo(0,0)},orqaga,yop:()=>$('#oyna').close(),yangi:()=>mijozOyna(),tahrir:()=>mijozOyna(top_()),
+  razmer:v=>razmerOyna(top_(),top_().razmer.find(r=>r.id===+v)),
+  razmerochir:v=>sora("Razmer o'chirilsinmi?","Ha, o'chirish",()=>api('razmer_ochir',{id:ochiq,razmer:+v})),
+  keyingi:()=>keyingiOyna(top_()),narx:()=>narxOyna(top_()),tolov:()=>tolovOyna(top_()),
+  tolovochir:v=>sora("To'lov o'chirilsinmi?","Ha, o'chirish",()=>api('tolov_ochir',{id:ochiq,tolov:+v})),
+  bosqichorqa:()=>{const b=top_();sora(S.bosqichlar[b.bosqich-1]+' bosqichiga qaytarilsinmi?','Ha, qaytarish',()=>api('orqaga',{id:b.id,dan:b.bosqich}))},
+  bekor:()=>sora(top_().bekor?'Buyurtma qayta ochilsinmi?':'Buyurtma bekor qilinsinmi?','Ha',()=>api('bekor',{id:ochiq})),
+  lidbor:v=>mijozOyna(null,S.lidlar.find(l=>l.id===+v)),lidyoq:v=>sora('Bu mijoz olmadimi?',"Ha, ro'yxatdan olish",()=>api('lid_yoq',{lid:+v})),
+  jha:v=>sora('Jamoaga qo\'shilsinmi?','Ha, ruxsat berish',()=>api('jamoa',{tg_id:v,ha:1})),jyoq:v=>sora('Jamoadan chiqarilsinmi?','Ha, chiqarish',()=>api('jamoa',{tg_id:v})),
+};
+document.addEventListener('click',e=>{const x=e.target.closest('[data-a]');if(x&&!band)A[x.dataset.a](x.dataset.v)});
+document.addEventListener('input',e=>{if(e.target.id==='qidir'){qidir=e.target.value.trim();$('#qatorlar').innerHTML=qatorlar()}});
+const yangila=async()=>{if(!band&&!$('#oyna').open&&document.activeElement?.id!=='qidir'&&await api('hammasi')&&!$('#oyna').open)chiz()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)yangila()});
+setInterval(()=>{if(!document.hidden&&S)yangila()},60000);
+if(!TG&&!KALIT)eshik('kirish');
+else api('hammasi').then(j=>{if(j)chiz();else if($('#app h2')?.textContent==='Yuklanyapti')$('#app').innerHTML='<div class="empty"><h2>Ulanib bo\'lmadi</h2><button class="btn2" onclick="location.reload()">Qayta urinish</button></div>'});
+}
+</script>
+</body>
+</html>

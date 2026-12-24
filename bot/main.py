@@ -7,13 +7,14 @@ import time
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 
-from . import brain, config, crm, db, eslatma, ig, media, mijoz, nazorat, reklama, telegram
+from . import brain, config, crm, db, eslatma, ig, ilova, media, mijoz, nazorat, reklama, telegram
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # so'rov URL'larida token bor, log'ga chiqmasin
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger("main")
 app = FastAPI()
+app.include_router(ilova.router)
 
 DM_DEBOUNCE = 2.0  # lid ketma-ket bir nechta xabar yozsa, bittaga jamlab javob beramiz
 _dm_buffers: dict[str, list[dict]] = {}

@@ -1,0 +1,422 @@
+"""Jamoa ilovasi (Telegram Mini App): mijoz -> buyurtma -> razmer -> ish bosqichlari -> hisob-kitob.
+
+Kirish Telegram orqali (initData imzosi) yoki telefon ekraniga o'rnatilgan ilova kaliti bilan (kalitni faqat
+Telegram ichidan olish mumkin). Egasi hammasini ko'radi, u ruxsat bergan
+xodim esa narx va to'lovlarni ko'rmaydi (server unga umuman yubormaydi)."""
+import hashlib
+import hmac
+import json
+import logging
+import os
+import secrets
+import time
+from datetime import datetime
+from urllib.parse import parse_qsl
+
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+
+from . import config, crm, db, eslatma, telegram
+
+log = logging.getLogger("ilova")
+router = APIRouter()
+SAHIFA = os.path.join(os.path.dirname(__file__), "ilova.html")
+KIRISH_MUDDATI = 24 * 3600
+KALIT_MUDDATI = 180 * 86400  # telefondagi ilova shuncha vaqt ochilmasa, qaytadan kiriladi
+KUTISH_LIMIT = 20  # javob kutayotgan begonalar ko'payib ketmasin
+
+BOSQICH = ["Qo'ng'iroq", "O'lchov", "Narx va avans", "Tayyorlash", "O'rnatish", "Hisob-kitob", "Tugadi"]
+OLCHOV, NARX, TAYYORLASH, HISOB, TUGADI = 1, 2, 3, 5, 6
+EGASINIKI = (NARX, HISOB)  # pulga oid bosqichlarni faqat egasi yopadi
+
+for _sql in (
+    """CREATE TABLE IF NOT EXISTS buyurtma (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ism TEXT, tel TEXT, tuman TEXT, manzil TEXT, izoh TEXT,
+        bosqich INTEGER DEFAULT 0, bekor INTEGER DEFAULT 0, sana TEXT DEFAULT '', narx INTEGER,
+        created REAL, updated REAL)""",
+    """CREATE TABLE IF NOT EXISTS buyurtma_razmer (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, buyurtma INTEGER, mahsulot TEXT, joy TEXT, eni REAL, boyi REAL,
+        soni INTEGER, rang TEXT, izoh TEXT, narx INTEGER DEFAULT 0, hisob TEXT)""",
+    """CREATE TABLE IF NOT EXISTS buyurtma_tolov (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, buyurtma INTEGER, summa INTEGER, izoh TEXT, ts REAL)""",
+    """CREATE TABLE IF NOT EXISTS buyurtma_tarix (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, buyurtma INTEGER, ts REAL, kim TEXT, matn TEXT, bosqich INTEGER,
+        pul INTEGER DEFAULT 0)""",
+    "CREATE TABLE IF NOT EXISTS jamoa (tg_id TEXT PRIMARY KEY, ism TEXT, username TEXT, holat TEXT, ts REAL)",
+    "CREATE TABLE IF NOT EXISTS ilova_kalit (hash TEXT PRIMARY KEY, tg_id TEXT, ism TEXT, ts REAL)",
+):
+    db.q(_sql)
+
+
+class Xato(Exception):
+    """Foydalanuvchiga ko'rsatiladigan tushunarli xato."""
+
+
+# ---------------- KIRISH ----------------
+def kim(init: str) -> dict | None:
+    """initData imzosi to'g'ri bo'lsa Telegram foydalanuvchisini qaytaradi."""
+    if not config.TELEGRAM_BOT_TOKEN or not init:
+        return None
+    try:
+        d = dict(parse_qsl(init, keep_blank_values=True))
+        imzo = d.pop("hash", "")
+        kalit = hmac.new(b"WebAppData", config.TELEGRAM_BOT_TOKEN.encode(), hashlib.sha256).digest()
+        matn = "\n".join(f"{k}={v}" for k, v in sorted(d.items()))
+        kerak = hmac.new(kalit, matn.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(kerak.encode(), imzo.encode()):
+            return None
+        if time.time() - int(d.get("auth_date", 0)) > KIRISH_MUDDATI:
+            return None
+        u = json.loads(d.get("user", "{}"))
+        return u if u.get("id") else None
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _hash(kalit: str) -> str:
+    return hashlib.sha256(kalit.encode()).hexdigest()
+
+
+def kalit_egasi(kalit: str) -> dict | None:
+    """Telefon ekranidagi ilova kaliti kimniki ekanini aytadi."""
+    r = db.q("SELECT * FROM ilova_kalit WHERE hash=? AND ts>?", (_hash(kalit), time.time() - KALIT_MUDDATI)) if kalit else []
+    if not r:
+        return None
+    if time.time() - r[0]["ts"] > 86400:
+        db.q("UPDATE ilova_kalit SET ts=? WHERE hash=?", (time.time(), r[0]["hash"]))
+    return {"id": r[0]["tg_id"], "first_name": r[0]["ism"]}
+
+
+def _odam(tg_id: str) -> dict | None:
+    r = db.q("SELECT * FROM jamoa WHERE tg_id=?", (tg_id,))
+    return dict(r[0]) if r else None
+
+
+async def _ruxsat_sora(u: dict) -> str:
+    """Begona ilovani ochdi: egasidan bir marta so'raymiz."""
+    i = str(u["id"])
+    odam = _odam(i)
+    if odam:
+        return odam["holat"]
+    if db.q("SELECT COUNT(*) AS n FROM jamoa WHERE holat='kutmoqda'")[0]["n"] >= KUTISH_LIMIT:
+        return "kutmoqda"
+    ism = " ".join(x for x in (u.get("first_name"), u.get("last_name")) if x)[:80] or "Ismsiz"
+    db.q("INSERT OR IGNORE INTO jamoa(tg_id, ism, username, holat, ts) VALUES(?,?,?,'kutmoqda',?)",
+         (i, ism, u.get("username") or "", time.time()))
+    await telegram.send(f"👷 Jamoa ilovasiga kirmoqchi: {ism}" + (f" (@{u['username']})" if u.get("username") else "")
+                        + "\nRuxsat bersangiz, buyurtma va razmerlarni ko'radi. Narx va to'lovlarni ko'rmaydi.",
+                        buttons=[[("✅ Ruxsat berish", f"ilova_ok:{i}"), ("❌ Yo'q", f"ilova_no:{i}")]])
+    return "kutmoqda"
+
+
+async def ruxsat(tg_id: str, ha: bool) -> str:
+    odam = _odam(tg_id)
+    if not odam:
+        return "Bu odam ro'yxatda yo'q."
+    db.q("UPDATE jamoa SET holat=? WHERE tg_id=?", ("ishchi" if ha else "rad", tg_id))
+    if ha:
+        await telegram.send("✅ Sizga ruxsat berildi. Ilovani oching:", tg_id, buttons=tugma())
+    return f"✅ {odam['ism']} jamoaga qo'shildi." if ha else f"❌ {odam['ism']} kira olmaydi."
+
+
+def tugma() -> list:
+    return [[("📋 Ilovani ochish", f"app:{config.PUBLIC_URL}/ilova")]]
+
+
+# ---------------- MA'LUMOT ----------------
+def _yoz(sql: str, args=()) -> int:
+    with db._lock:
+        cur = db._conn.execute(sql, args)
+        db._conn.commit()
+        return cur.lastrowid
+
+
+def _tarix(b: int, kim_: str, matn: str, bosqich: int | None = None, pul: bool = False):
+    db.q("INSERT INTO buyurtma_tarix(buyurtma, ts, kim, matn, bosqich, pul) VALUES(?,?,?,?,?,?)",
+         (b, time.time(), kim_, matn, bosqich, int(pul)))
+
+
+def razmer_summa(r: dict) -> int:
+    birlik = r["eni"] * r["boyi"] / 10000 if r["hisob"] == "kvm" else 1
+    return round(birlik * r["soni"] * (r["narx"] or 0))
+
+
+def _bitta(i) -> dict:
+    r = db.q("SELECT * FROM buyurtma WHERE id=?", (i,))
+    if not r:
+        raise Xato("Buyurtma topilmadi, ehtimol o'chirilgan.")
+    return dict(r[0])
+
+
+def _bolalari(jadval: str, i: int) -> list[dict]:
+    return [dict(r) for r in db.q(f"SELECT * FROM {jadval} WHERE buyurtma=? ORDER BY id", (i,))]
+
+
+def toliq(b: dict, egasi: bool) -> dict:
+    """Buyurtma razmer, to'lov va tarixi bilan. Xodimga pulga oid hech narsa qo'shilmaydi."""
+    razmer, tarix = _bolalari("buyurtma_razmer", b["id"]), _bolalari("buyurtma_tarix", b["id"])
+    if not egasi:
+        for r in razmer:
+            r.pop("narx"), r.pop("hisob")
+        return {**{k: v for k, v in b.items() if k != "narx"}, "razmer": razmer,
+                "tarix": [t for t in tarix if not t["pul"]]}
+    tolov = _bolalari("buyurtma_tolov", b["id"])
+    hisoblangan = sum(razmer_summa(r) for r in razmer)
+    jami = b["narx"] if b["narx"] is not None else hisoblangan
+    tolangan = sum(t["summa"] for t in tolov)
+    for r in razmer:
+        r["summa"] = razmer_summa(r)
+    return {**b, "razmer": razmer, "tolov": tolov, "tarix": tarix, "hisoblangan": hisoblangan,
+            "jami": jami, "tolangan": tolangan, "qarz": jami - tolangan}
+
+
+def hammasi(egasi: bool) -> dict:
+    rows = db.q("SELECT * FROM buyurtma WHERE bekor=0 AND bosqich<?", (TUGADI,))
+    rows += db.q("SELECT * FROM buyurtma WHERE bekor=1 OR bosqich=? ORDER BY updated DESC LIMIT 200", (TUGADI,))
+    out = {"rol": "egasi" if egasi else "ishchi", "bosqichlar": BOSQICH, "buyurtmalar": [toliq(dict(r), egasi) for r in rows]}
+    if egasi:
+        out["lidlar"] = [dict(r) for r in db.q("SELECT id, phone, username, channel, question, ts FROM qongiroq "
+                                               "WHERE status IN ('ochiq','eskirdi') ORDER BY ts DESC LIMIT 100")]
+        out["jamoa"] = [dict(r) for r in db.q("SELECT * FROM jamoa WHERE holat<>'rad' ORDER BY ts")]
+    return out
+
+
+# ---------------- TEKSHIRISH ----------------
+def _matn(d: dict, k: str, n: int = 200) -> str:
+    return str(d.get(k) or "").strip()[:n]
+
+
+def _son(d: dict, k: str, nomi: str, kam: float, kop: float) -> float:
+    try:
+        v = float(str(d.get(k)).replace(",", "."))
+    except ValueError:
+        raise Xato(f"{nomi} raqam bilan yozilsin.")
+    if not kam <= v <= kop:
+        raise Xato(f"{nomi} noto'g'ri: {v:g}")
+    return v
+
+
+def _sana(d: dict) -> str:
+    s = _matn(d, "sana", 10)
+    if s:
+        try:
+            datetime.strptime(s, "%Y-%m-%d")
+        except ValueError:
+            raise Xato("Sana noto'g'ri.")
+    return s
+
+
+def _mijoz(d: dict) -> tuple:
+    ism = _matn(d, "ism", 80)
+    if not ism:
+        raise Xato("Mijoz ismini yozing.")
+    tel = crm.toza_tel(_matn(d, "tel", 30))
+    if tel and len(tel) != 13:
+        raise Xato("Telefon raqami to'liq emas. Masalan: 90 123 45 67")
+    return ism, tel, _matn(d, "tuman", 40), _matn(d, "manzil"), _matn(d, "izoh", 1000)
+
+
+# ---------------- AMALLAR ----------------
+# Har amal (d, egasi, ism) oladi va o'zgargan buyurtma raqamini (yoki None) qaytaradi.
+async def _qosh(d, egasi, ism):
+    m = _mijoz(d)
+    hozir = time.time()
+    i = _yoz("INSERT INTO buyurtma(ism, tel, tuman, manzil, izoh, sana, created, updated) VALUES(?,?,?,?,?,?,?,?)",
+             (*m, _sana(d), hozir, hozir))
+    _tarix(i, ism, "Buyurtma ochildi", 0)
+    if egasi and d.get("lid"):
+        db.q("UPDATE qongiroq SET status='buyurtma' WHERE id=?", (d["lid"],))
+    if not egasi:
+        await telegram.send(f"🆕 {ism} yangi buyurtma ochdi: №{i} {m[0]}" + (f"\n📞 {m[1]}" if m[1] else ""))
+    return i
+
+
+async def _ozgart(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    db.q("UPDATE buyurtma SET ism=?, tel=?, tuman=?, manzil=?, izoh=?, sana=? WHERE id=?", (*_mijoz(d), _sana(d), b["id"]))
+    return b["id"]
+
+
+async def _keyingi(d, egasi, ism):
+    """Bosqichdan bosqichga faqat ketma-ket o'tiladi, sakrab bo'lmaydi."""
+    b = toliq(_bitta(d.get("id")), True)
+    bosqich = b["bosqich"]
+    if b["bekor"]:
+        raise Xato("Bu buyurtma bekor qilingan.")
+    if d.get("dan") != bosqich:
+        raise Xato("Bu buyurtmani boshqa odam o'zgartirib bo'ldi. Yangilangan holatini ko'ring.")
+    if bosqich >= TUGADI:
+        raise Xato("Buyurtma allaqachon tugagan.")
+    if bosqich in EGASINIKI and not egasi:
+        raise Xato("Bu bosqichni faqat rahbar yopadi.")
+    if bosqich == OLCHOV and not b["razmer"]:
+        raise Xato("Avval kamida bitta razmer yozing.")
+    if bosqich == NARX and b["jami"] <= 0:
+        raise Xato("Avval narxini yozing.")
+    if bosqich == HISOB and b["qarz"] > 0:
+        raise Xato("Qarz qolgan: " + f"{b['qarz']:,}".replace(",", " ") + " so'm. Avval to'lovni yozing.")
+    sana = _sana(d) if bosqich + 1 < TUGADI else ""
+    db.q("UPDATE buyurtma SET bosqich=?, sana=? WHERE id=? AND bosqich=?", (bosqich + 1, sana, b["id"], bosqich))
+    _tarix(b["id"], ism, f"{BOSQICH[bosqich]} tugadi", bosqich + 1)
+    if not egasi:
+        await telegram.send(f"✅ {ism}: №{b['id']} {b['ism']}\n{BOSQICH[bosqich]} tugadi. Endi: {BOSQICH[bosqich + 1]}"
+                            + (f", {sana[8:]}.{sana[5:7]}" if sana else ""))
+    return b["id"]
+
+
+async def _orqaga(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    if d.get("dan") != b["bosqich"] or b["bosqich"] == 0:
+        raise Xato("Bosqich o'zgargan, qaytadan ko'ring.")
+    db.q("UPDATE buyurtma SET bosqich=?, sana='' WHERE id=?", (b["bosqich"] - 1, b["id"]))
+    _tarix(b["id"], ism, f"Orqaga qaytarildi: {BOSQICH[b['bosqich'] - 1]}", b["bosqich"] - 1)
+    return b["id"]
+
+
+def _razmer_mumkin(b: dict, egasi: bool):
+    if b["bosqich"] >= TAYYORLASH and not egasi:
+        raise Xato("Buyurtma ishga tushgan, razmerni endi faqat rahbar o'zgartiradi.")
+
+
+def _olcham(r: dict) -> str:
+    return f"{r['mahsulot']} {r['eni']:g}×{r['boyi']:g} sm, {r['soni']} ta"
+
+
+async def _razmer(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    _razmer_mumkin(b, egasi)
+    r = {"mahsulot": _matn(d, "mahsulot", 60), "joy": _matn(d, "joy", 60), "eni": _son(d, "eni", "Eni (sm)", 10, 2000),
+         "boyi": _son(d, "boyi", "Bo'yi (sm)", 10, 2000), "soni": int(_son(d, "soni", "Soni", 1, 500)),
+         "rang": _matn(d, "rang", 60), "izoh": _matn(d, "izoh", 500)}
+    if not r["mahsulot"]:
+        raise Xato("Mahsulotni tanlang.")
+    hisob = "kvm" if d.get("hisob") == "kvm" else "dona"
+    if egasi:
+        r["narx"], r["hisob"] = int(_son({"n": d.get("narx") or 0}, "n", "Narx", 0, 10**10)), hisob
+    if d.get("razmer"):
+        eski = db.q("SELECT * FROM buyurtma_razmer WHERE id=? AND buyurtma=?", (d["razmer"], b["id"]))
+        if not eski:
+            raise Xato("Bu razmer o'chirilgan.")
+        db.q(f"UPDATE buyurtma_razmer SET {','.join(k + '=?' for k in r)} WHERE id=?", (*r.values(), d["razmer"]))
+        if _olcham(dict(eski[0])) != _olcham(r):
+            _tarix(b["id"], ism, f"Razmer o'zgardi: {_olcham(dict(eski[0]))} → {_olcham(r)}")
+    else:
+        r.setdefault("hisob", hisob)
+        db.q(f"INSERT INTO buyurtma_razmer(buyurtma,{','.join(r)}) VALUES(?{',?' * len(r)})", (b["id"], *r.values()))
+        _tarix(b["id"], ism, f"Razmer: {_olcham(r)}")
+    return b["id"]
+
+
+async def _razmer_ochir(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    _razmer_mumkin(b, egasi)
+    r = db.q("SELECT * FROM buyurtma_razmer WHERE id=? AND buyurtma=?", (d.get("razmer"), b["id"]))
+    if r:
+        db.q("DELETE FROM buyurtma_razmer WHERE id=?", (r[0]["id"],))
+        _tarix(b["id"], ism, f"Razmer o'chirildi: {_olcham(dict(r[0]))}")
+    return b["id"]
+
+
+async def _narx(d, egasi, ism):
+    """Kelishilgan umumiy narx. Bo'sh qoldirilsa, razmerlardan hisoblanadi."""
+    b = _bitta(d.get("id"))
+    narx = int(_son(d, "narx", "Narx", 0, 10**11)) if d.get("narx") not in (None, "") else None
+    db.q("UPDATE buyurtma SET narx=? WHERE id=?", (narx, b["id"]))
+    _tarix(b["id"], ism, "Kelishilgan narx: " + (f"{narx:,}".replace(",", " ") + " so'm" if narx is not None else "razmerlardan"), pul=True)
+    return b["id"]
+
+
+async def _tolov(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    summa = int(_son(d, "summa", "Summa", 1, 10**11))
+    db.q("INSERT INTO buyurtma_tolov(buyurtma, summa, izoh, ts) VALUES(?,?,?,?)", (b["id"], summa, _matn(d, "izoh"), time.time()))
+    _tarix(b["id"], ism, "To'lov: " + f"{summa:,}".replace(",", " ") + " so'm", pul=True)
+    return b["id"]
+
+
+async def _tolov_ochir(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    r = db.q("SELECT * FROM buyurtma_tolov WHERE id=? AND buyurtma=?", (d.get("tolov"), b["id"]))
+    if r:
+        db.q("DELETE FROM buyurtma_tolov WHERE id=?", (r[0]["id"],))
+        _tarix(b["id"], ism, "To'lov o'chirildi: " + f"{r[0]['summa']:,}".replace(",", " ") + " so'm", pul=True)
+    return b["id"]
+
+
+async def _bekor(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    db.q("UPDATE buyurtma SET bekor=? WHERE id=?", (0 if b["bekor"] else 1, b["id"]))
+    _tarix(b["id"], ism, "Qayta ochildi" if b["bekor"] else "Bekor qilindi")
+    return b["id"]
+
+
+async def _lid_yoq(d, egasi, ism):
+    eslatma.qongiroq_holat(d.get("lid"), "olmadi")
+
+
+async def _jamoa(d, egasi, ism):
+    if d.get("ha"):
+        await ruxsat(str(d.get("tg_id")), True)
+    else:
+        db.q("UPDATE jamoa SET holat='rad' WHERE tg_id=?", (str(d.get("tg_id")),))
+        db.q("DELETE FROM ilova_kalit WHERE tg_id=?", (str(d.get("tg_id")),))
+
+
+async def _telefonlar_chiqar(d, egasi, ism):
+    """Telefon yo'qolsa: egasining o'rnatilgan ilovalari qaytadan kirishni so'raydi."""
+    db.q("DELETE FROM ilova_kalit WHERE tg_id=?", (config.TELEGRAM_CHAT_ID,))
+
+
+AMAL = {"qosh": _qosh, "ozgart": _ozgart, "keyingi": _keyingi, "razmer": _razmer, "razmer_ochir": _razmer_ochir}
+EGASI_AMAL = {  # xodimga yopiq
+              "narx": _narx, "tolov": _tolov, "tolov_ochir": _tolov_ochir, "bekor": _bekor, "orqaga": _orqaga,
+              "lid_yoq": _lid_yoq, "jamoa": _jamoa, "telefonlar_chiqar": _telefonlar_chiqar}
+
+
+# ---------------- WEB ----------------
+@router.get("/ilova")
+async def sahifa():
+    with open(SAHIFA, encoding="utf-8") as f:
+        return HTMLResponse(f.read(), headers={"Cache-Control": "no-store"})
+
+
+@router.get("/ilova/icon.png")
+async def belgi():
+    return FileResponse(os.path.join(os.path.dirname(__file__), "ilova.png"))
+
+
+@router.post("/ilova/api")
+async def api(request: Request):
+    tg = kim(request.headers.get("x-init-data", ""))
+    u = tg or kalit_egasi(request.headers.get("x-kalit", ""))
+    if not u:
+        return JSONResponse({"xato": "Ilovani yopib, Telegram'dan qaytadan oching.", "holat": "kirish"}, 401)
+    egasi = str(u["id"]) == config.TELEGRAM_CHAT_ID
+    if not egasi:
+        holat = await _ruxsat_sora(u)
+        if holat != "ishchi":
+            return JSONResponse({"xato": "Ruxsat yo'q", "holat": holat}, 403)
+    try:
+        d = await request.json()
+        amal = d.get("amal")
+        i = None
+        if amal == "kalit":
+            if not tg:
+                raise Xato("Buni Telegram ichida bosing.")
+            kalit = secrets.token_urlsafe(32)
+            db.q("INSERT INTO ilova_kalit(hash, tg_id, ism, ts) VALUES(?,?,?,?)",
+                 (_hash(kalit), str(u["id"]), (u.get("first_name") or "Xodim")[:40], time.time()))
+            return {"kalit": kalit}
+        if amal != "hammasi":
+            f = AMAL.get(amal) or (EGASI_AMAL.get(amal) if egasi else None)
+            if not f:
+                raise Xato("Bunga ruxsat yo'q.")
+            i = await f(d, egasi, (u.get("first_name") or "Xodim")[:40])
+            if i:
+                db.q("UPDATE buyurtma SET updated=? WHERE id=?", (time.time(), i))
+        return {**hammasi(egasi), "id": i}
+    except Xato as e:
+        return JSONResponse({"xato": str(e)}, 400)
+    except Exception as e:
+        log.exception("Ilova xatosi: %s", e)
+        return JSONResponse({"xato": "Saqlanmadi, qaytadan urinib ko'ring."}, 500)

@@ -149,3 +149,9 @@
   borligi aytiladi, soni va $ narxi emas. /ostatka egasiga.
 - MDF bo'limi vitrina: avval har modelning rasmi (nomi va tugma), narxi va ma'lumoti faqat ichiga kirganda (egasining talabi).
 - Egasi narxni '2500.000' deb yozadi = 2 500 000. Albom tagida nom+narx bo'lsa, hamma rasm-video shu modelga tushadi (_albom_modeli).
+
+- 25-dekabr: JAMOA ILOVASI (bot/ilova.py, bot/ilova.html): egasi "bot emas, ilova, telefonda yoki Telegram'da, ishlatish oson" dedi. Telegram Mini App,
+  manzili /ilova; botdagi "Buyurtmalar" tugmasi yoki /ilova. Telefon ekraniga o'rnatish: ilova ichidagi "O'rnatish" (kalitli havola, #k=...).
+  Bosqichlar faqat ketma-ket: Qo'ng'iroq -> O'lchov (razmersiz o'tmaydi) -> Narx va avans (narxsiz o'tmaydi) -> Tayyorlash -> O'rnatish ->
+  Hisob-kitob (qarz qolsa yopilmaydi) -> Tugadi. Xodim botda "Buyurtmalar"ni bossa, egasidan ruxsat so'raladi; xodim narx va to'lovni ko'rmaydi.
+  "Lidlar" bo'limi qongiroq jadvalidan. Branch'da tayyor, main'ga (Render) egasi "ha" degach yuboriladi.

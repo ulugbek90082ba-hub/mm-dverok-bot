@@ -16,6 +16,7 @@ KB_PATH = os.path.join(os.path.dirname(__file__), "kb.md")
 
 COMMANDS = [
     ("menu", "Asosiy menyu"),
+    ("ilova", "Buyurtmalar ilovasi: mijoz, razmer, ish bosqichlari"),
     ("savdo", "Savdo qo'llanmasi: skript, aksiya, maslahatlar"),
     ("baza", "Bilimlar bazasi (mahsulotlar bo'yicha)"),
     ("videolar", "Tahlil qilingan videolar"),
@@ -38,6 +39,7 @@ COMMANDS = [
 
 HELP = """🤖 MM DVEROK bot paneli
 
+📋 /ilova — buyurtmalar ilovasi: mijoz, razmer, ish bosqichlari, to'lovlar
 📘 /savdo — savdoni kuchaytirish qo'llanmasi (skript, aksiya, maslahatlar)
 📚 /baza — bilimlar bazasi: har bir mahsulot bo'yicha hamma ma'lumot
 🎬 /videolar — bot tahlil qilgan videolar
@@ -309,12 +311,12 @@ async def test_reply(arg: str, chat_id: str):
 
 # ---------------- BUYRUQLAR ----------------
 async def _handle(text: str, chat_id: str):
-    from . import media
+    from . import ilova, media
     t = text.strip()
     # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
     _w = t.split(" ")[0].lower()
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
-                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo"}:
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo", "ilova"}:
         t = "/" + t
     hv = re.fullmatch(r"https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:reel|reels|p|tv)/([\w-]+)/?(?:\?\S*)?", t)
     if hv:  # faqat havola tashlansa, post raqamini topib beramiz (target uchun kerak)
@@ -331,12 +333,15 @@ async def _handle(text: str, chat_id: str):
     cmd = cmd.split("@")[0].lower()
     arg = arg.strip()
     if cmd in ("/start", "/menu", "/help", "/yordam"):
-        await send(HELP, chat_id, buttons=[
+        await send(HELP, chat_id, buttons=ilova.tugma() + [
             [("📘 Savdo qo'llanmasi", "savdo")],
             [("📚 Baza", "baza"), ("🎬 Videolar", "videolar")],
             [("👥 Lidlar", "lidlar"), ("📞 Raqamlar", "raqamlar")],
             [("📋 Ishlar rejasi", "ishlar"), ("👥 Mijozlar", "mijozlar")],
             [("📊 Hisobot", "hisobot"), ("ℹ️ Holat", "holat")]])
+    elif cmd == "/ilova":
+        await send("📋 Buyurtmalar ilovasi. Xodim qo'shish uchun unga shu botni yuboring: u pastdagi «Buyurtmalar» "
+                   "tugmasini bossa, sizdan ruxsat so'rayman.", chat_id, buttons=ilova.tugma())
     elif cmd == "/savdo":
         await send("📘 SAVDO QO'LLANMASI\nBo'limni tanlang:", chat_id, buttons=savdo.menu())
     elif cmd == "/baza":
@@ -453,8 +458,10 @@ async def _handle(text: str, chat_id: str):
 
 
 async def _handle_callback(data: str, chat_id: str):
-    from . import media
-    if data == "savdo":
+    from . import ilova, media
+    if data.startswith(("ilova_ok:", "ilova_no:")):
+        await send(await ilova.ruxsat(data[9:], data.startswith("ilova_ok:")), chat_id)
+    elif data == "savdo":
         await send("📘 SAVDO QO'LLANMASI\nBo'limni tanlang:", chat_id, buttons=savdo.menu())
     elif data.startswith("sv:"):
         await send(savdo.bolim(data[3:]), chat_id, buttons=[[("⬅️ Qo'llanma", "savdo")]])
@@ -591,6 +598,8 @@ async def commands_forever():
         return
     try:
         await _call("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS])
+        await _call("setChatMenuButton", menu_button={"type": "web_app", "text": "Buyurtmalar",
+                                                      "web_app": {"url": f"{config.PUBLIC_URL}/ilova"}})
     except Exception as e:
         log.warning("Buyruqlar menyusi o'rnatilmadi: %s", e)
     offset = db.kv_get("tg_offset", 0)
