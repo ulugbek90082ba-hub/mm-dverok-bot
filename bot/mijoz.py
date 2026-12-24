@@ -23,6 +23,8 @@ INSTADAN = [
     ("18345491068278782", "mdf", "MDF eshiklar. 1 200 000 so'mdan, hammasi ichida"),
     ("17969913332981366", "akfa7", "Akfa oyna-rom. 1 kv.m 950 000 so'mdan"),
     ("18111834830222300", "akfa7", "Oyna-rom sifatini pul bilan tekshirish"),
+    ("18139918645647928", "engel", "Engelberg oyna-rom, kalyonniy shisha bilan. Hazoraspdagi ishimiz"),
+    ("18139478848572897", "mdf", "Oq MDF eshiklar, ampir uslubi. Xonqadagi ishimiz"),
 ]
 SALOM = ("Assalomu alaykum! 👋 MM DVEROK'ga xush kelibsiz.\nEshik va oyna-romlar, Urganch. Xorazm bo'ylab o'rnatamiz.\n\n"
          "Sizga nima kerak? Pastdan tanlang 👇")
