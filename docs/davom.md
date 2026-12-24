@@ -132,4 +132,4 @@
   5) 27-oktabr temir 8 mln + kafolat (yili aytilmagan, so'raldi).
 - 25-dekabr 00:50: 27-oktabr temir eshik 8 mln ichida dostavka va ustanovka bor (egasi tasdiqladi). Kafolat yili hali aytilmagan. Bot jonli ishladi (komment + Direct to'g'ri narx bilan).
 - 25-dekabr: MIJOZLAR BOTI (bot/mijoz.py): bo'limli katalog (temir, MDF, Akfa, Engelberg, surilma), narx, video, raqam qoldirish -> egasiga xabar.
-  Alohida bot: @BotFather /newbot -> token Render'da MIJOZ_BOT_TOKEN. Egasi panelida /katalog bilan ko'riladi. Keyingi: egasi uchun ilova (lidlar, qo'ng'iroq, savdo).
+  Alohida bot: @BotFather /newbot -> token Render'da MIJOZ_BOT_TOKEN. Egasi buni YORDAMCHI'ga qo'shmaslikni aytdi. Keyingi: egasi uchun ilova (lidlar, qo'ng'iroq, savdo).

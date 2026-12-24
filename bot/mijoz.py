@@ -1,6 +1,6 @@
 """Mijozlar uchun Telegram bot-katalog: bo'lim tugmasi -> ma'lumot, narx, video, raqam qoldirish.
 
-Alohida bot (MIJOZ_BOT_TOKEN). Egasi panelidagi /katalog shu menyuni o'ziga ko'rsatadi.
+Butunlay alohida bot (MIJOZ_BOT_TOKEN), egasi paneliga (YORDAMCHI) qo'shilmaydi.
 """
 import asyncio
 import logging
