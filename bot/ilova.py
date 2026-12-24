@@ -3,6 +3,7 @@
 Kirish Telegram orqali (initData imzosi) yoki telefon ekraniga o'rnatilgan ilova kaliti bilan (kalitni faqat
 Telegram ichidan olish mumkin). Egasi hammasini ko'radi, u ruxsat bergan
 xodim esa narx va to'lovlarni ko'rmaydi (server unga umuman yubormaydi)."""
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -14,10 +15,11 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qsl
 
+import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from . import config, crm, db, eslatma, rasxod, telegram
+from . import config, crm, db, eslatma, mijoz, rasxod, telegram
 
 log = logging.getLogger("ilova")
 router = APIRouter()
@@ -58,15 +60,90 @@ class Xato(Exception):
     """Foydalanuvchiga ko'rsatiladigan tushunarli xato."""
 
 
+# ---------------- ILOVA BOTI ----------------
+def _token() -> str:
+    return config.ILOVA_BOT_TOKEN or config.TELEGRAM_BOT_TOKEN
+
+
+async def _call(method: str, kutish: int = 20, **payload) -> dict:
+    async with httpx.AsyncClient(timeout=kutish) as http:
+        return (await http.post(f"https://api.telegram.org/bot{config.ILOVA_BOT_TOKEN}/{method}", json=payload)).json()
+
+
+async def _xabar(matn: str, chat: str | None = None, buttons: list | None = None):
+    """Ilova boti orqali yozadi. Egasi u botni hali ochmagan bo'lsa, xabar lidlar botidan boradi."""
+    if config.ILOVA_BOT_TOKEN:
+        try:
+            r = await _call("sendMessage", chat_id=chat or config.TELEGRAM_CHAT_ID, text=matn,
+                            **({"reply_markup": mijoz.klaviatura(buttons)} if buttons else {}))
+            if r.get("ok"):
+                return
+            log.warning("Ilova boti yubora olmadi: %s", r.get("description"))
+        except Exception as e:  # xato matnida token bo'lishi mumkin, faqat turi yoziladi
+            log.warning("Ilova boti yubora olmadi: %s", type(e).__name__)
+        if chat and chat != config.TELEGRAM_CHAT_ID:
+            return
+    await telegram.send(matn, chat, buttons=buttons)
+
+
+async def _yangilik(u: dict):
+    cb = u.get("callback_query")
+    if cb:
+        await _call("answerCallbackQuery", callback_query_id=cb["id"])
+        data = cb.get("data") or ""
+        if str(cb["from"]["id"]) == config.TELEGRAM_CHAT_ID and data.startswith(("ilova_ok:", "ilova_no:")):
+            await _xabar(await ruxsat(data[9:], data.startswith("ilova_ok:")))
+        return
+    msg = u.get("message") or {}
+    if msg.get("chat", {}).get("type") == "private":
+        await _xabar("📋 MM DVEROK buyurtmalar ilovasi\nMijozlar, razmerlar, tovar rasxodi va ish holati.\n\n"
+                     "Ochish uchun tugmani bosing 👇", str(msg["chat"]["id"]), tugma())
+
+
+async def forever():
+    """Ilovaning alohida boti: nima yozilsa ham ilovani ochish tugmasini beradi."""
+    if not config.ILOVA_BOT_TOKEN:
+        return
+    sozlandi = False
+    offset = db.kv_get("ilova_offset", 0)
+    while True:
+        try:
+            if not sozlandi:
+                me = await _call("getMe")
+                if not me.get("ok"):
+                    log.error("ILOVA_BOT_TOKEN noto'g'ri: %s", me.get("description"))
+                    await asyncio.sleep(300)
+                    continue
+                db.kv_set("ilova_bot", me["result"]["username"])
+                await _call("setChatMenuButton", menu_button={"type": "web_app", "text": "Buyurtmalar",
+                                                              "web_app": {"url": f"{config.PUBLIC_URL}/ilova"}})
+                sozlandi = True
+            r = await _call("getUpdates", kutish=70, offset=offset, timeout=50, allowed_updates=["message", "callback_query"])
+            if not r.get("ok"):
+                log.error("Ilova boti getUpdates: %s", r.get("description"))
+                await asyncio.sleep(30)
+                continue
+            for u in r["result"]:
+                offset = u["update_id"] + 1
+                db.kv_set("ilova_offset", offset)
+                try:
+                    await _yangilik(u)
+                except Exception as e:
+                    log.error("Ilova boti yangiligi: %s", type(e).__name__)
+        except Exception as e:
+            log.error("Ilova boti xatosi: %s", type(e).__name__)
+            await asyncio.sleep(5)
+
+
 # ---------------- KIRISH ----------------
 def kim(init: str) -> dict | None:
     """initData imzosi to'g'ri bo'lsa Telegram foydalanuvchisini qaytaradi."""
-    if not config.TELEGRAM_BOT_TOKEN or not init:
+    if not _token() or not init:
         return None
     try:
         d = dict(parse_qsl(init, keep_blank_values=True))
         imzo = d.pop("hash", "")
-        kalit = hmac.new(b"WebAppData", config.TELEGRAM_BOT_TOKEN.encode(), hashlib.sha256).digest()
+        kalit = hmac.new(b"WebAppData", _token().encode(), hashlib.sha256).digest()
         matn = "\n".join(f"{k}={v}" for k, v in sorted(d.items()))
         kerak = hmac.new(kalit, matn.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(kerak.encode(), imzo.encode()):
@@ -109,7 +186,7 @@ async def _ruxsat_sora(u: dict) -> str:
     ism = " ".join(x for x in (u.get("first_name"), u.get("last_name")) if x)[:80] or "Ismsiz"
     db.q("INSERT OR IGNORE INTO jamoa(tg_id, ism, username, holat, ts) VALUES(?,?,?,'kutmoqda',?)",
          (i, ism, u.get("username") or "", time.time()))
-    await telegram.send(f"👷 Jamoa ilovasiga kirmoqchi: {ism}" + (f" (@{u['username']})" if u.get("username") else "")
+    await _xabar(f"👷 Jamoa ilovasiga kirmoqchi: {ism}" + (f" (@{u['username']})" if u.get("username") else "")
                         + "\nRuxsat bersangiz, buyurtma va razmerlarni ko'radi. Narx va to'lovlarni ko'rmaydi.",
                         buttons=[[("✅ Ruxsat berish", f"ilova_ok:{i}"), ("❌ Yo'q", f"ilova_no:{i}")]])
     return "kutmoqda"
@@ -121,8 +198,16 @@ async def ruxsat(tg_id: str, ha: bool) -> str:
         return "Bu odam ro'yxatda yo'q."
     db.q("UPDATE jamoa SET holat=? WHERE tg_id=?", ("ishchi" if ha else "rad", tg_id))
     if ha:
-        await telegram.send("✅ Sizga ruxsat berildi. Ilovani oching:", tg_id, buttons=tugma())
+        await _xabar("✅ Sizga ruxsat berildi. Ilovani oching:", tg_id, buttons=tugma())
     return f"✅ {odam['ism']} jamoaga qo'shildi." if ha else f"❌ {odam['ism']} kira olmaydi."
+
+
+def havola() -> list:
+    """Lidlar botidagi tugma: alohida ilova boti bo'lsa o'shanga olib boradi."""
+    if not config.ILOVA_BOT_TOKEN:
+        return tugma()
+    bot = db.kv_get("ilova_bot")
+    return [[("📋 Ilova botini ochish", f"https://t.me/{bot}")]] if bot else []
 
 
 def tugma() -> list:
@@ -240,7 +325,7 @@ async def _qosh(d, egasi, ism):
     if egasi and d.get("lid"):
         db.q("UPDATE qongiroq SET status='buyurtma' WHERE id=?", (d["lid"],))
     if not egasi:
-        await telegram.send(f"🆕 {ism} yangi buyurtma ochdi: №{i} {m[0]}" + (f"\n📞 {m[1]}" if m[1] else ""))
+        await _xabar(f"🆕 {ism} yangi buyurtma ochdi: №{i} {m[0]}" + (f"\n📞 {m[1]}" if m[1] else ""))
     return i
 
 
@@ -272,7 +357,7 @@ async def _keyingi(d, egasi, ism):
     db.q("UPDATE buyurtma SET bosqich=?, sana=? WHERE id=? AND bosqich=?", (bosqich + 1, sana, b["id"], bosqich))
     _tarix(b["id"], ism, f"{BOSQICH[bosqich]} tugadi", bosqich + 1)
     if not egasi:
-        await telegram.send(f"✅ {ism}: №{b['id']} {b['ism']}\n{BOSQICH[bosqich]} tugadi. Endi: {BOSQICH[bosqich + 1]}"
+        await _xabar(f"✅ {ism}: №{b['id']} {b['ism']}\n{BOSQICH[bosqich]} tugadi. Endi: {BOSQICH[bosqich + 1]}"
                             + (f", {sana[8:]}.{sana[5:7]}" if sana else ""))
     return b["id"]
 

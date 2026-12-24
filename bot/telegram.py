@@ -333,15 +333,15 @@ async def _handle(text: str, chat_id: str):
     cmd = cmd.split("@")[0].lower()
     arg = arg.strip()
     if cmd in ("/start", "/menu", "/help", "/yordam"):
-        await send(HELP, chat_id, buttons=ilova.tugma() + [
+        await send(HELP, chat_id, buttons=ilova.havola() + [
             [("📘 Savdo qo'llanmasi", "savdo")],
             [("📚 Baza", "baza"), ("🎬 Videolar", "videolar")],
             [("👥 Lidlar", "lidlar"), ("📞 Raqamlar", "raqamlar")],
             [("📋 Ishlar rejasi", "ishlar"), ("👥 Mijozlar", "mijozlar")],
             [("📊 Hisobot", "hisobot"), ("ℹ️ Holat", "holat")]])
     elif cmd == "/ilova":
-        await send("📋 Buyurtmalar ilovasi. Xodim qo'shish uchun unga shu botni yuboring: u pastdagi «Buyurtmalar» "
-                   "tugmasini bossa, sizdan ruxsat so'rayman.", chat_id, buttons=ilova.tugma())
+        await send("📋 Buyurtmalar ilovasi. Xodim qo'shish uchun unga ilova botini yuboring: u «Buyurtmalar» "
+                   "tugmasini bossa, sizdan ruxsat so'raladi.", chat_id, buttons=ilova.havola())
     elif cmd == "/savdo":
         await send("📘 SAVDO QO'LLANMASI\nBo'limni tanlang:", chat_id, buttons=savdo.menu())
     elif cmd == "/baza":
@@ -598,8 +598,9 @@ async def commands_forever():
         return
     try:
         await _call("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS])
-        await _call("setChatMenuButton", menu_button={"type": "web_app", "text": "Buyurtmalar",
-                                                      "web_app": {"url": f"{config.PUBLIC_URL}/ilova"}})
+        if not config.ILOVA_BOT_TOKEN:  # alohida bot bo'lsa, tugma o'shanda turadi
+            await _call("setChatMenuButton", menu_button={"type": "web_app", "text": "Buyurtmalar",
+                                                          "web_app": {"url": f"{config.PUBLIC_URL}/ilova"}})
     except Exception as e:
         log.warning("Buyruqlar menyusi o'rnatilmadi: %s", e)
     offset = db.kv_get("tg_offset", 0)

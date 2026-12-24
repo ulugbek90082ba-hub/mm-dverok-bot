@@ -161,3 +161,5 @@
   aniq raqam olib "Me'yorlar" ga yozishi kerak, saqlanmaguncha ilova ogohlantiradi. Me'yor hozir hamma seriya uchun bitta.
 - ROMCHI (Google Play: com.conamobile.romchi2, sayti oynachi.uz, Telegram t.me/romchi_rasmiy, dasturchi DavronXolikov): ochiq API topilmadi. Hozir: Romchi rasxodi skrinshoti yoki
   PDF ilovaga tashlanadi, Claude o'qib ro'yxat qiladi (hali haqiqiy Romchi skrinshotida sinalmagan). To'g'ridan-to'g'ri ulanish uchun dasturchisi bilan gaplashish kerak.
+- 25-dekabr: egasi ilovaga ALOHIDA Telegram bot so'radi: ILOVA_BOT_TOKEN (Render). Egasi @BotFather'da ochadi, tokenni faqat Render'ga qo'yadi (chatga emas).
+  Token bo'lmasa ilova lidlar botida ochiladi. Bot xabarlari ilova botidan, egasi uni hali ochmagan bo'lsa lidlar botidan keladi.

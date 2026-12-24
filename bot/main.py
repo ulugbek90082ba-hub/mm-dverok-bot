@@ -67,6 +67,7 @@ async def startup():
     _spawn(telegram.commands_forever())
     _spawn(telegram.evening_report_forever())
     _spawn(mijoz.forever(telegram.send))
+    _spawn(ilova.forever())
     _spawn(eslatma.forever(telegram.send))
     _spawn(crm.kunlik(telegram.send))
     _spawn(nazorat.forever(answer_dm, _dm_band, handle_comment))

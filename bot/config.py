@@ -37,6 +37,8 @@ TELEGRAM_BOT_TOKEN = _tg_token(_env("TELEGRAM_BOT_TOKEN"))
 TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID")
 MIJOZ_BOT_TOKEN = _tg_token(_env("MIJOZ_BOT_TOKEN"))  # mijozlar uchun alohida katalog bot
 
+ILOVA_BOT_TOKEN = _tg_token(_env("ILOVA_BOT_TOKEN"))  # jamoa ilovasi uchun alohida bot (bo'lmasa lidlar boti ishlatiladi)
+
 # Boshqa
 DB_PATH = _env("DB_PATH", "/data/bot.db")
 DRY_RUN = _env("DRY_RUN", "0") == "1"                  # 1 = Instagramga yubormaydi, faqat hisobot

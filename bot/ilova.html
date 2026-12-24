@@ -136,7 +136,7 @@ async function api(amal,d={}){
 }
 function eshik(h){
   $('#oyna').close();$('#nav').hidden=true;
-  const m={kutmoqda:["Ruxsat so'raldi","Rahbar tasdiqlagach, ilovani qaytadan oching."],rad:["Ruxsat yo'q","Kirish uchun rahbarga murojaat qiling."],kirish:["Telegram orqali oching","MM DVEROK botiga kirib, pastdagi «Buyurtmalar» tugmasini bosing."]}[h];
+  const m={kutmoqda:["Ruxsat so'raldi","Rahbar tasdiqlagach, ilovani qaytadan oching."],rad:["Ruxsat yo'q","Kirish uchun rahbarga murojaat qiling."],kirish:["Telegram orqali oching","MM DVEROK ilova botiga kirib, pastdagi «Buyurtmalar» tugmasini bosing."]}[h];
   $('#app').innerHTML=`<div class="empty"><h2>${m[0]}</h2><p class="dim">${m[1]}</p></div>`;
 }
 const egasi=()=>S.rol==='egasi';
