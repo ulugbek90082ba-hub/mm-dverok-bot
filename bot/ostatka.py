@@ -85,11 +85,17 @@ def _yangimi(r) -> bool:
 def bori(kalit: str, modellar: list[dict]) -> str:
     """Mijozga: "oynasiz 60, 70, 80 sm; oynali 80 sm". Yangi ma'lumot yo'q yoki qolmagan bo'lsa bo'sh."""
     out: dict = {}
+    m = next((x for x in modellar if f"m{x['id']}" == kalit), None)
     for r in db.q("SELECT * FROM ostatka ORDER BY nomi"):
         if _yangimi(r) and bog(r["nomi"], modellar)[0] == kalit:
             eni = [int(e) for e, n in json.loads(r["olcham"]).items() if n > 0]
             if eni:
-                out.setdefault(_turi(r["nomi"]), set()).update(eni)
+                nom = _turi(r["nomi"])
+                if m and "ranglari" in (m["izoh"] or "").lower():  # bir necha rangli model: qaysi rangi borligi ham aytiladi
+                    qoldi = _boshi(r["nomi"], m["nomi"])
+                    rang = OYNALI.sub(" ", OYNASIZ.sub(" ", r["nomi"] if qoldi is None else qoldi))
+                    nom = " ".join(re.findall(r"\w+", rang) + [nom]).lower().strip()
+                out.setdefault(nom, set()).update(eni)
     return "; ".join(f"{t} {', '.join(map(str, sorted(e)))} sm".strip() for t, e in sorted(out.items(), reverse=True))
 
 

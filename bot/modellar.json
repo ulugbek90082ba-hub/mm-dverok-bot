@@ -32,5 +32,42 @@
     "H-70, oynali"
    ]
   ]
+ },
+ {
+  "bolim": "mdf",
+  "nomi": "Hi Tech",
+  "narx": "1 600 000 so'm",
+  "razmer": "40, 60, 70, 80, 90",
+  "izoh": "🏭 Rossiya fabrikasi, importyor NJ Doors\n🎨 Ranglari: Aist, tyomniy beton, choko, grey\n🪵 Materiali: MDF\n✨ Qoplamasi: 0,8 mm eko shpon",
+  "rasmlar": [
+   [
+    "hitech_1.jpg",
+    "Hi Tech, tyomniy beton"
+   ],
+   [
+    "hitech_2.jpg",
+    "Hi Tech, choko"
+   ],
+   [
+    "hitech_3.jpg",
+    "Hi Tech"
+   ],
+   [
+    "hitech_4.jpg",
+    "Hi Tech"
+   ],
+   [
+    "hitech_5.jpg",
+    "Hi Tech"
+   ],
+   [
+    "hitech_6.jpg",
+    "Hi Tech, ikki tabaqali. Narxini menejerimiz aytadi"
+   ],
+   [
+    "hitech_7.jpg",
+    "Hi Tech, ikki tabaqali, tepasi oynali. Narxini menejerimiz aytadi"
+   ]
+  ]
  }
 ]
