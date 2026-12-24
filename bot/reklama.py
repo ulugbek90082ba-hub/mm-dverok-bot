@@ -15,6 +15,12 @@ def top(media_id=None, ad_id=None, url: str = "") -> dict | None:
     return None
 
 
+def narx(post) -> str:
+    """Egasi shu video uchun aytgan narx (Telegram /narx ustun), bo'lmasa bo'sh."""
+    r = next((r for r in ROYXAT if r["post"] == str(post)), None)
+    return db.kv_get(f"video_narx:{post}") or (r or {}).get("narx") or ""
+
+
 def asl(media_id):
     """Reklama nusxasi bo'lsa asl post raqami, bo'lmasa o'zi."""
     if not media_id:

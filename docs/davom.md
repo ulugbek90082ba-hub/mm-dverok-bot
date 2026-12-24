@@ -118,3 +118,6 @@
 - 23:50: egasi buyrug'i: bot faqat YANGI lidlarga yozsin. nazorat.YANGI_DAN = 2026-12-24 23:45 (Toshkent): undan oldingi xabar va kommentlarga
   javob yozilmaydi; undan oldin boshlangan Direct suhbatlari 7 kunga egasiga qoldirildi (takeover), lid yana yozsa Telegram'ga xabar keladi.
   Sinov akkauntlari (SINOVCHI) bundan mustasno.
+- YAKUNIY NARX QOIDASI (egasi): bitta video = shu videoda aytilgan to'liq ma'lumot + egasi aytgan bitta narx. Oraliq (falondan falongacha) yozilmaydi.
+  Narx reklama.json "narx" da yoki Telegram /narx da (kv video_narx:<post>, ustun). Narx yo'q bo'lsa bot narx yozmaydi, raqam so'raydi.
+  Egasidan kutilyapti: 5 ta target videosining narxi (27-oktabr temir eshik narxi yo'q; "5 yil kafolat" 7,5 mln yoki 8,5 mln).

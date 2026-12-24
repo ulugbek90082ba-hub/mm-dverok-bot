@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, crm, db, eslatma, ig, savdo
+from . import config, crm, db, eslatma, ig, reklama, savdo
 
 log = logging.getLogger("telegram")
 TZ = timezone(timedelta(hours=5))
@@ -55,6 +55,7 @@ Kontaktni "Ism qlent tuman mahsulot 15.03" deb saqlang va botga ulashing (📎 �
 ➕ /qosh <matn> — rejaga yangi ish
 ⏰ /eslatma 2026-12-25 10:00 <matn> — eslatma qo'yish
 
+💰 /narx — har video narxi (ko'rish va o'zgartirish)
 ✍️ /qonun <matn> — yangi o'zgarmas qonun qo'shish
    Masalan: /qonun Thermo 70 narxi 1 kv.m 2 500 000 so'm
 📋 /qonunlar — qonunlar ro'yxati, /ochir <raqam> — o'chirish
@@ -210,6 +211,35 @@ async def show_video(media_id: str, chat_id: str):
         chat_id, buttons=[[("🔄 Qayta tahlil", f"redo:{media_id}"), ("⬅️ Videolar", "videolar")]])
 
 
+# ---------------- VIDEO NARXI ----------------
+async def narx_buyrugi(arg: str, chat_id: str):
+    """/narx — ro'yxat; /narx 1 8 500 000 so'm; /narx <havola yoki video raqami> <narx>."""
+    nima, _, narx = arg.partition(" ")
+    narx = narx.strip()
+    if not nima or not narx:
+        await send("💰 TARGETDAGI VIDEOLAR NARXI\n\n" + "\n".join(
+            f"{i}. {r['nomi']}: {reklama.narx(r['post']) or '❗ aytilmagan'}" for i, r in enumerate(reklama.ROYXAT, 1))
+            + "\n\nO'zgartirish: /narx 1 8 500 000 so'm\nBoshqa video: /narx <video havolasi> <narx>", chat_id)
+        return
+    hv = re.search(r"instagram\.com/(?:[\w.]+/)?(?:reel|reels|p|tv)/([\w-]+)", nima)
+    nomi, post = nima, None
+    if hv:
+        rek = reklama.top(url=nima)
+        m = None if rek else await ig.havola_id(hv.group(1))
+        post = rek["post"] if rek else reklama.asl(m["id"]) if m else None
+        nomi = rek["nomi"] if rek else nima
+    elif nima.isdigit() and 1 <= int(nima) <= len(reklama.ROYXAT):
+        r = reklama.ROYXAT[int(nima) - 1]
+        post, nomi = r["post"], r["nomi"]
+    elif nima.isdigit() and len(nima) > 10:
+        post = reklama.asl(nima)
+    if not post:
+        await send("Video topilmadi. Ro'yxat: /narx", chat_id)
+        return
+    db.kv_set(f"video_narx:{post}", narx)
+    await send(f"✅ «{nomi}» narxi saqlandi: {narx}\nBot shu videodan yozganlarga shu narxni aytadi.", chat_id)
+
+
 # ---------------- LIDLAR / HISOBOT ----------------
 def _fmt_time(ts):
     return datetime.fromtimestamp(ts, TZ).strftime("%d.%m %H:%M")
@@ -323,6 +353,11 @@ async def _handle(text: str, chat_id: str):
             await send(f"✅ Qonun saqlandi va darhol kuchga kirdi:\n«{arg}»", chat_id)
         else:
             await send("Qonun matnini yozing. Masalan: /qonun Thermo 70 narxi 1 kv.m 2 500 000 so'm", chat_id)
+    elif cmd == "/narx":
+        try:
+            await narx_buyrugi(arg, chat_id)
+        except Exception as e:
+            await send(f"⚠️ Xato: {e}", chat_id)
     elif cmd == "/qonunlar":
         await show_rules(chat_id)
     elif cmd == "/ochir" and arg.isdigit():

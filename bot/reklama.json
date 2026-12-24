@@ -8,7 +8,8 @@
    "120258594413420091",
    "120258607816380091"
   ],
-  "matn": "Zavod temir eshik: qalinligi 12 sm, 2 qavat metall, ichi mineral vata, 7 ta qulf rigeli. Shovqin va sovuqdan himoya. 5 yil rasmiy kafolat. Narxi 7 500 000 so'mdan, o'rnatish bilan. Xorazm bo'ylab yetkazib, o'rnatib beramiz."
+  "matn": "Zavod temir eshik: qalinligi 12 sm, 2 qavat metall, 12 joydan qulflanadi, ichi mineral vata va steklovata. Shovqin va sovuqdan himoya. 5 yil rasmiy kafolat. Yetkazib, o'rnatib beramiz.",
+  "narx": "7 500 000 so'mdan, o'rnatish bilan"
  },
  {
   "nomi": "6-dekabr oyna-rom",
@@ -18,7 +19,8 @@
   "ads": [
    "120258594486690091"
   ],
-  "matn": "Akfa 7000 oyna-rom: 7 sm profil, 5 kamerali, sovuq va shovqindan himoya. 1 kv.m 950 000 so'mdan 1 400 000 so'mgacha (rangiga qarab). Yetkazish va o'rnatish narx ichida. 5 yil kafolat, moskit setka sovg'a."
+  "matn": "Akfa 7000 oyna-rom: 7 sm profil, 5 kamerali. Yetkazish va o'rnatish narx ichida. 5 yil kafolat, moskit setka sovg'a.",
+  "narx": "1 kv.m 950 000 so'mdan, yetkazish va o'rnatish ichida"
  },
  {
   "nomi": "12-dekabr foydali",
@@ -28,7 +30,8 @@
   "ads": [
    "120258594492700091"
   ],
-  "matn": "Akfa 7000 oyna-rom: 7 sm profil, 5 kamerali, 2 qator rezina, sovuq va shovqindan himoya. 1 kv.m 950 000 so'mdan 1 400 000 so'mgacha (rangiga qarab). Yetkazish va o'rnatish narx ichida. 5 yil kafolat, moskit setka sovg'a."
+  "matn": "Akfa 7000 oyna-rom: 7 sm profil, 5 kamerali. Yetkazish va o'rnatish narx ichida. 5 yil kafolat, moskit setka sovg'a.",
+  "narx": "1 kv.m 950 000 so'mdan, yetkazish va o'rnatish ichida"
  },
  {
   "nomi": "Yangi xonadon 10-dekabr",
@@ -38,7 +41,8 @@
   "ads": [
    "120258594525560091"
   ],
-  "matn": "MDF eshik: Rossiyadan, 50 xil model. Donasi 1 200 000 so'mdan 5 500 000 so'mgacha, hammasi ichida: korobka va nalichnik, ruchka va petlya, dostavka va ustanovka. Bepul o'lchab beramiz."
+  "matn": "MDF eshik: Rossiyadan, 50 xil model. Hammasi ichida: korobka va nalichnik, ruchka va petlya, dostavka va ustanovka.",
+  "narx": "donasi 1 200 000 so'mdan, yetkazish va o'rnatish ichida"
  },
  {
   "nomi": "Temir eshik 27-oktabr",
@@ -48,6 +52,7 @@
   "ads": [
    "120258607874590091"
   ],
-  "matn": "Zavod temir eshik. Narxi modelga qarab 2 500 000 so'mdan 11 000 000 so'mgacha."
+  "matn": "",
+  "narx": ""
  }
 ]

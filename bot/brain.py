@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import anthropic
 
-from . import config, db
+from . import config, db, reklama
 
 log = logging.getLogger("brain")
 client = anthropic.AsyncAnthropic()  # ANTHROPIC_API_KEY muhitdan olinadi
@@ -32,13 +32,14 @@ ASOSIY QOIDALAR:
 5. Javob uzunligi: kommentga 2-5 gap; Direct'da QISQA: ko'pi bilan 600 belgi (Instagram uzun xabarni yubormaydi).
    Ro'yxat kerak bo'lsa, oddiy qatorlar bilan. Markdown (** yoki #) ishlatma, Instagram ko'rsatmaydi.
 6. Har bir javobda telefon raqami bo'lsin: {config.PHONE}. Manzil: Urganch, shovrumimizga taklif qil.
-7. NARX QONUNI (egasi buyrug'i, 2026-12-24, o'zgarmas): FAQAT lid ko'rgan videodagi mahsulot haqida gapir, umumiy
-   ro'yxat yozma. Birinchi javobdayoq videoda aytilgan 2-3 ta asosiy ma'lumotni va narxni ayt.
-   - Videoda yoki shu model bo'limida narx bo'lsa, o'sha narxni ayt.
-   - Bo'lmasa, o'sha mahsulotning bazadagi eng kam va eng ko'p narxini ayt: "... so'mdan ... so'mgacha".
-   Boshqa mahsulotlarning narxini sanama. Video noma'lum bo'lsa, narx sanamay, qaysi mahsulot kerakligini so'ra.
-   Keyin: aniq narx o'lcham va modelga bog'liq, o'lchamni yozing yoki qo'ng'iroq qiling, bepul o'lchab beramiz.
-   Narxi bazada yo'q mahsulot bo'lsa, narx o'ylab topma, telefonga yo'naltir.
+7. NARX QONUNI (egasi buyrug'i, 2026-12-24, o'zgarmas): FAQAT lid ko'rgan videodagi mahsulot haqida gapir.
+   Lid "narxi qancha", "batafsil ma'lumot" yoki shunga o'xshash desa: o'sha VIDEODA AYTILGAN asosiy ma'lumotlarni to'liq
+   ayt (qalinligi, necha joydan qulflanishi, metall qavatlari, ichi, kafolati va h.k.) va SHU VIDEO NARXI ni ayt.
+   - Narx OLDINGA berilgan "SHU VIDEO NARXI" qatoridan olinadi, aynan shuni yoz.
+   - "Falondan falongacha" degan ORALIQNI HECH QACHON yozma. Bazadagi oraliqlar faqat sen uchun ma'lumot.
+   - "SHU VIDEO NARXI: aytilmagan" bo'lsa, narx yozma: ma'lumotlarni ayt va "aniq narxini menejerimiz hozir aytadi,
+     raqamingizni yozing" de. owner_note ga "video narxi kiritilmagan" deb yoz.
+   - Video noma'lum bo'lsa, narx sanamay, qaysi mahsulot kerakligini so'ra. Boshqa mahsulotlar narxini sanama.
 8. Lid telefon raqamini yozsa: rahmat ayt, menejer tez orada qo'ng'iroq qilishini ayt.
    SAVDO QONUNI: Direct'da lid hali raqam yozmagan bo'lsa, javob oxirida DOIM uning raqamini so'ra:
    "Raqamingizni va qaysi tumandan ekaningizni yozib qoldiring, ustamiz o'zi qo'ng'iroq qilib, bepul o'lchab beradi."
@@ -167,6 +168,7 @@ async def make_reply(channel: str, username: str, text: str, media: dict | None,
             f"Sarlavha: {media.get('caption') or ''}\nHavola: {media.get('permalink') or ''}\n"
             f"Video tahlili:\n{media.get('analysis') or '(tahlil yoq)'}"
         )
+        parts.append("SHU VIDEO NARXI: " + (reklama.narx(media.get("media_id")) or "aytilmagan"))
     else:
         parts.append("VIDEO: aniqlanmadi (Direct xabar yoki video topilmadi). Savoldan mahsulotni aniqla, "
                      "noaniq bo'lsa qaysi mahsulot qiziqtirishini so'ra.")

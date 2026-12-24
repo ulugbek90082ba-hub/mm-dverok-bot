@@ -6,7 +6,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 
 ## Temir eshiklar — umumiy qoida (egasidan)
 - Faqat fabrika (zavod) eshiklari sotiladi: Xitoy va Rossiya ishlab chiqarishi
-- NARX (egasi 2026-12-24 kechqurun aytgan, eng oxirgisi): temir eshiklar 2 500 000 so'mdan 11 000 000 so'mgacha; aniq narx model va o'lchamga bog'liq. Eski videolar yoki oldingi suhbatda boshqa boshlang'ich narx aytilgan bo'lsa ham, SHU oraliqni ayt. Eng arzon eshikda o'rnatish narx ichidami, noma'lum: so'ralsa telefonga yo'naltir
+- NARX (egasi 2026-12-24 kechqurun aytgan, eng oxirgisi): temir eshiklar 2 500 000 so'mdan 11 000 000 so'mgacha; aniq narx model va o'lchamga bog'liq. Eski videolar yoki oldingi suhbatda boshqa boshlang'ich narx aytilgan bo'lsa ham, lidga oraliqni YOZMA, faqat "SHU VIDEO NARXI" ni ayt (7-qoida). Eng arzon eshikda o'rnatish narx ichidami, noma'lum: so'ralsa telefonga yo'naltir
 - Kafolat modelga qarab 1, 3 yoki 5 yil: asosan ruchka, zamok (qulf) va o'z-o'zidan chiqqan defektlarga
 - HAR BIR MODELNING kafolati, list qalinligi, nalichnik eni, eshikning haqiqiy o'lchamlari va boshqa funksiyalari
   o'sha model videosida aytiladi → mijoz qaysi video ostida yozgan bo'lsa, AYNAN o'sha videoning ma'lumotini ber.
@@ -16,7 +16,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 ### Temir eshik 4-dek videosi — (media 18135173278810375)
 - Qalinligi 12 sm, 2 qavat metall list
 - Ichi mineral vata + steklovata, shumoizolyatsiya (shovqin va sovuqdan himoya)
-- Mustahkam metall tutqichlar, 7 ta qulf rigeli, rezina zichlagich; ustidan chiroyli bezak
+- 12 joydan qulflanadi (tepa, o'rta, past); mustahkam metall tutqichlar, 7 ta qulf rigeli, rezina zichlagich; ustidan chiroyli bezak
 - Fabrika (zavod) eshigi
 - Shu model: 5 yil rasmiy kafolat (kafolat taloni), 20 yilgacha xizmat
 - Yetkazib berish + o'rnatish
