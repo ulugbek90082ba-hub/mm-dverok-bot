@@ -111,3 +111,7 @@
 - Til qoidasi (egasi): lidlarga doim faqat o'zbekcha javob, ruscha umuman yo'q. brain.py 4-qoida, kb.md va soatlik tekshiruv shunga moslandi.
 - QATTIQ TOPSHIRIQ (egasi): har target videosiga faqat o'sha videoning ma'lumoti va narxi, o'zbekcha; narx aytilmagan bo'lsa eng kam-eng ko'p.
   Umumiy ro'yxat yozilmaydi. brain.py 7-qoida va reklama.json matnlari shunga moslandi. ManyChat umumiy javobi (23:18 da yoqildi) buni qilmaydi.
+- 23:35: META BLOKI OCHILDI. Egasi kompyuterda developers.facebook.com/apps da captcha + telefon kodi bilan tasdiqladi. Kalit almashtirilmadi.
+  23:38 /ulanish: kalit, Instagram, Direct hammasi ✅. Soatlik tekshiruv (trig_016zrv...) o'chirildi.
+- ManyChat endi kerak emas (egasi xohlamaydi): Default Reply'ni o'chirish, obunani 5-yanvargacha bekor qilish (egasi qo'lda).
+  Bot javobi "thread owner" xatosi bilan ketmasa, ManyChat'dan mm.dverok'ni uzish kerak.
