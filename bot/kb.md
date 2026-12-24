@@ -6,6 +6,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 
 ## Temir eshiklar — umumiy qoida (egasidan)
 - Faqat fabrika (zavod) eshiklari sotiladi: Xitoy va Rossiya ishlab chiqarishi
+- NARX (egasi 2026-12-24 tasdiqlagan, o'zgarmas, har qanday temir eshik uchun): zavod temir eshiklar 7 500 000 so'mdan boshlanadi, o'rnatish bilan; aniq narx model va o'lchamga bog'liq. Eski videolar, tahlil yoki oldingi suhbatda 8 500 000 deyilgan bo'lsa ham, SHU narxni ayt
 - Kafolat modelga qarab 1, 3 yoki 5 yil: asosan ruchka, zamok (qulf) va o'z-o'zidan chiqqan defektlarga
 - HAR BIR MODELNING kafolati, list qalinligi, nalichnik eni, eshikning haqiqiy o'lchamlari va boshqa funksiyalari
   o'sha model videosida aytiladi → mijoz qaysi video ostida yozgan bo'lsa, AYNAN o'sha videoning ma'lumotini ber.
@@ -19,7 +20,7 @@ Tel: +998 33 005 66 66 · Telegram: t.me/mmdverok_akfa
 - Fabrika (zavod) eshigi
 - Shu model: 5 yil rasmiy kafolat (kafolat taloni), 20 yilgacha xizmat
 - Yetkazib berish + o'rnatish
-- Narx: oynali zavod eshik 8 500 000 so'm (egasining javobi, 28-noy va 3-dek postlar)
+- Narx: yuqoridagi umumiy qoida (7 500 000 so'mdan)
 
 ### Temir eshik Hazorasp videosi — 3-dek (media 18139918645647928)
 - 12 sm qalinlik, 12 nuqtadan qulflanadi; Engelberg oynalar + kalyonniy shisha bilan birga o'rnatilgan
