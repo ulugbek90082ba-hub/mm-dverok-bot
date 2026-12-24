@@ -124,7 +124,7 @@ Qo'llash: video nomi/izohi yoki ovozda "Engelberg / Englberg / 7600 / 76" aytils
 
 ## Qoidalar
 - Til: oddiy, tushunarli, qisqa gaplar; rasmiy/xorijiy atamalarsiz. Do'kon "shovrum" deb ataladi.
-- Mijoz qaysi alifboda/tilda yozsa, o'shanda javob (lotin/kirill o'zbek, rus).
+- Javob doim faqat o'zbekcha, ruscha umuman ishlatilmaydi (egasi, 2026-12-24). Mijoz o'zbekcha kirillda yozsa, o'zbekcha kirillda.
 - Har doim aniq ma'lumot + telefon raqami; noma'lum narxni o'ylab topmaslik.
 - Directga javob faqat mijozning oxirgi xabaridan 24 soat ichida.
 - Emoji-faqat kommentlarga javob shart emas.

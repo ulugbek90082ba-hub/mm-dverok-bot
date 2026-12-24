@@ -108,3 +108,4 @@
 - ManyChat Pro sinovi yoqildi (39 $/oy). Birinchi to'lov 2027-01-07; kerak bo'lmasa 5-yanvargacha bekor qilish.
   "Instagram Default Reply": o'zbekcha matn + 6 ta tugma (mahsulotlar), har biriga alohida javob. Hali yoqilmagan.
   ManyChat yoki bot o'zi javob bera boshlagach, soatlik tekshiruvni o'chirish kerak.
+- Til qoidasi (egasi): lidlarga doim faqat o'zbekcha javob, ruscha umuman yo'q. brain.py 4-qoida, kb.md va soatlik tekshiruv shunga moslandi.
