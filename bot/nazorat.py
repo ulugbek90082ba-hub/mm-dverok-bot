@@ -15,6 +15,10 @@ KUTISH = 300               # yangi xabarga avval webhook orqali javob berilsin
 OYNA = 23.5 * 3600         # Instagram 24 soatdan keyin yozishga ruxsat bermaydi
 ROYXAT = 7 * 86400         # eskiroqlari: 7 kungacha, egasiga ro'yxat
 TAKROR = 3 * 3600          # muammo davom etsa, qayta eslatish
+# Egasi (2026-12-24 23:45, Toshkent): bot faqat shu vaqtdan keyingi yangi lidlarga yozsin, eskilariga yozmasin.
+YANGI_DAN = 1798137900
+ESKI_JIM = 7 * 24          # eski suhbatda lid yana yozsa, bot shuncha soat aralashmaydi, faqat egasiga xabar beradi
+SINOVCHI = {"yurist_ush", "ulugbek_busines"}  # egasining sinov akkauntlari
 
 YOPIQ = ("🚨 Instagram Direct botga YOPIQ! Lidlarga javob yozilmayapti.\n\n"
          "Instagram → ☰ → Сообщения и ответы на истории → Папка \"Запросы на переписку\" → "
@@ -61,7 +65,7 @@ def _javobsiz(thread: dict):
         if _bizniki(m):
             break
         yangi.append(m)
-    if not yangi:
+    if not yangi or yangi[0]["ts"] < YANGI_DAN:
         return None
     f = yangi[0].get("from") or {}
     sid = str(f.get("id") or "")
@@ -109,6 +113,19 @@ async def _ulanish_xatosi(e: Exception):
                         f"Xato: {e if isinstance(e, ig.IGError) else type(e).__name__}")
 
 
+def _eskilarni_belgila(threads: list[dict]):
+    """Bir martalik: YANGI_DAN gacha boshlangan suhbatlarni egasiga qoldiradi."""
+    if db.kv_get("eski_suhbatlar_belgilandi"):
+        return
+    for t in threads:
+        if min(m["ts"] for m in t["messages"]) >= YANGI_DAN:
+            continue
+        f = next((m.get("from") or {} for m in t["messages"] if not _bizniki(m)), {})
+        if f.get("id") and f.get("username") not in SINOVCHI:
+            db.set_takeover(f"dm:{f['id']}", ESKI_JIM)
+    db.kv_set("eski_suhbatlar_belgilandi", True)
+
+
 async def tekshir(answer_dm, band):
     """Bitta tekshiruv. answer_dm(sender, msgs) javob yozadi; band(sender): hozir javob yozilyaptimi."""
     try:
@@ -116,6 +133,7 @@ async def tekshir(answer_dm, band):
     except Exception as e:
         await _ulanish_xatosi(e)
         return
+    _eskilarni_belgila(threads)
     if db.kv_get("direct_holat") in ("yopiq", "xato"):
         await telegram.send("✅ Direct yana ochildi, bot xabarlarni ko'ryapti.")
     db.kv_set("direct_holat", "ok")
@@ -189,7 +207,7 @@ def _javobsiz_kommentlar(c: dict) -> list[dict]:
     out = []
     for x in [c] + javoblar:
         e = _egasi(x)
-        if (x.get("hidden") or not e["username"] or _bizniki({"from": e}) or _vaqt(x) <= biz
+        if (_vaqt(x) < YANGI_DAN or x.get("hidden") or not e["username"] or _bizniki({"from": e}) or _vaqt(x) <= biz
                 or not re.search(r"\w", re.sub(r"@[\w.]+", "", x.get("text") or ""))
                 or _komment_korilgan(x["id"], e["username"], c["media_id"])):
             continue
@@ -327,7 +345,7 @@ async def xato_javoblarni_tuzat():
 
 
 async def forever(answer_dm, band, handle_comment):
-    await asyncio.sleep(60)
+    await asyncio.sleep(10)
     while True:
         for ish in (lambda: tekshir(answer_dm, band), xato_javoblarni_tuzat, lambda: tekshir_komment(handle_comment),
                     lambda: tekshir_reklama(handle_comment)):

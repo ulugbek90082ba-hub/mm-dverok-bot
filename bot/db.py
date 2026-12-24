@@ -137,7 +137,7 @@ def was_sent_by_bot(mid: str) -> bool:
 
 
 def set_takeover(thread: str, hours: int):
-    q("INSERT INTO takeover(thread, until) VALUES(?,?) ON CONFLICT(thread) DO UPDATE SET until=excluded.until",
+    q("INSERT INTO takeover(thread, until) VALUES(?,?) ON CONFLICT(thread) DO UPDATE SET until=MAX(until, excluded.until)",
       (thread, time.time() + hours * 3600))
 
 

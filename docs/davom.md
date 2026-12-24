@@ -115,3 +115,6 @@
   23:38 /ulanish: kalit, Instagram, Direct hammasi ✅. Soatlik tekshiruv (trig_016zrv...) o'chirildi.
 - ManyChat endi kerak emas (egasi xohlamaydi): Default Reply'ni o'chirish, obunani 5-yanvargacha bekor qilish (egasi qo'lda).
   Bot javobi "thread owner" xatosi bilan ketmasa, ManyChat'dan mm.dverok'ni uzish kerak.
+- 23:50: egasi buyrug'i: bot faqat YANGI lidlarga yozsin. nazorat.YANGI_DAN = 2026-12-24 23:45 (Toshkent): undan oldingi xabar va kommentlarga
+  javob yozilmaydi; undan oldin boshlangan Direct suhbatlari 7 kunga egasiga qoldirildi (takeover), lid yana yozsa Telegram'ga xabar keladi.
+  Sinov akkauntlari (SINOVCHI) bundan mustasno.
