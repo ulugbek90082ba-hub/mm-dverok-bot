@@ -35,6 +35,7 @@ def _tg_token(raw: str) -> str:
 
 TELEGRAM_BOT_TOKEN = _tg_token(_env("TELEGRAM_BOT_TOKEN"))
 TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID")
+MIJOZ_BOT_TOKEN = _tg_token(_env("MIJOZ_BOT_TOKEN"))  # mijozlar uchun alohida katalog bot
 
 # Boshqa
 DB_PATH = _env("DB_PATH", "/data/bot.db")

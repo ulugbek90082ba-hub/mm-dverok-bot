@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, crm, db, eslatma, ig, reklama, savdo
+from . import config, crm, db, eslatma, ig, mijoz, reklama, savdo
 
 log = logging.getLogger("telegram")
 TZ = timezone(timedelta(hours=5))
@@ -55,6 +55,7 @@ Kontaktni "Ism qlent tuman mahsulot 15.03" deb saqlang va botga ulashing (📎 �
 ➕ /qosh <matn> — rejaga yangi ish
 ⏰ /eslatma 2026-12-25 10:00 <matn> — eslatma qo'yish
 
+🛍 /katalog — mijozlar boti menyusini ko'rish
 💰 /narx — har video narxi (ko'rish va o'zgartirish)
 ✍️ /qonun <matn> — yangi o'zgarmas qonun qo'shish
    Masalan: /qonun Thermo 70 narxi 1 kv.m 2 500 000 so'm
@@ -110,8 +111,7 @@ async def send(text: str, chat_id: str | None = None, buttons: list[list[tuple[s
         for i, part in enumerate(parts):
             payload = {"chat_id": chat_id, "text": part, "disable_web_page_preview": True}
             if buttons and i == len(parts) - 1:
-                payload["reply_markup"] = {"inline_keyboard": [
-                    [{"text": t, "callback_data": d} for t, d in row] for row in buttons]}
+                payload["reply_markup"] = mijoz.klaviatura(buttons)
             res = await _call("sendMessage", **payload)
             if not res.get("ok"):
                 log.error("Telegram rad etdi: %s", str(res)[:300])
@@ -354,6 +354,8 @@ async def _handle(text: str, chat_id: str):
             await send(f"✅ Qonun saqlandi va darhol kuchga kirdi:\n«{arg}»", chat_id)
         else:
             await send("Qonun matnini yozing. Masalan: /qonun Thermo 70 narxi 1 kv.m 2 500 000 so'm", chat_id)
+    elif cmd == "/katalog":
+        await _katalog("bosh", chat_id)
     elif cmd == "/narx":
         try:
             await narx_buyrugi(arg, chat_id)
@@ -453,8 +455,21 @@ async def _handle(text: str, chat_id: str):
         await send("Bunday buyruq yo'q. /menu ni bosing.", chat_id)
 
 
+async def _katalog(kalit: str, chat_id: str):
+    """Mijozlar boti menyusini egasiga ko'rsatadi."""
+    if kalit == "raqam":
+        await send("Mijoz shu yerda raqamini yuboradi, sizga darhol xabar keladi.", chat_id,
+                   buttons=[[("🏠 Bosh menyu", "kt:bosh")]])
+        return
+    matn, tugma = mijoz.sahifa(kalit)
+    await send(matn, chat_id, buttons=[[(t, d if d.startswith("http") else "kt:" + d) for t, d in q] for q in tugma])
+
+
 async def _handle_callback(data: str, chat_id: str):
     from . import media
+    if data.startswith("kt:"):
+        await _katalog(data[3:], chat_id)
+        return
     if data == "savdo":
         await send("📘 SAVDO QO'LLANMASI\nBo'limni tanlang:", chat_id, buttons=savdo.menu())
     elif data.startswith("sv:"):
