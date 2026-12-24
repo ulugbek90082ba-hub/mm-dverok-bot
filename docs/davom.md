@@ -163,3 +163,8 @@
   PDF ilovaga tashlanadi, Claude o'qib ro'yxat qiladi (hali haqiqiy Romchi skrinshotida sinalmagan). To'g'ridan-to'g'ri ulanish uchun dasturchisi bilan gaplashish kerak.
 - 25-dekabr: egasi ilovaga ALOHIDA Telegram bot so'radi: ILOVA_BOT_TOKEN (Render). Egasi @BotFather'da ochadi, tokenni faqat Render'ga qo'yadi (chatga emas).
   Token bo'lmasa ilova lidlar botida ochiladi. Bot xabarlari ilova botidan, egasi uni hali ochmagan bo'lsa lidlar botidan keladi.
+- 25-dekabr 03:20: ilova egasida ochildi ("yomon emas"), ertaga batafsil ko'riladi. Direct nazorati: "MM DVEROK Direct nazorati" rejali ishi, 9:47, 13:47, 17:47, 21:47, faqat o'qiydi.
+- TOPILDI (tuzatilmagan): reklamadan kelgan "Можно узнать об этом подробнее?" lidlariga (eshyozova.k 23:50, owl.66028403, brustam7577) bot videoni tanimay "qaysi mahsulot
+  kerak?" deb umumiy javob bergan. Windsor'da reklama biriktirmasi bo'sh ko'rinadi. Tekshirish kerak: webhook "referral" keladimi (ad_id reklama.json da bormi), nazorat orqali
+  topilgan lidda referral yo'qligi. Yangi narxlardan (00:11) keyin reklamadan haqiqiy yangi lid kelmagan, video bo'yicha javob hali real lidda ko'rilmagan.
+- Windsor: hozir Trial; bot unga bog'liq emas. Render va Anthropic API balansi muhim. ManyChat 5-yanvargacha bekor qilinsin.
