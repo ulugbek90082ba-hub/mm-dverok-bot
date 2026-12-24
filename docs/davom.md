@@ -155,3 +155,9 @@
   Bosqichlar faqat ketma-ket: Qo'ng'iroq -> O'lchov (razmersiz o'tmaydi) -> Narx va avans (narxsiz o'tmaydi) -> Tayyorlash -> O'rnatish ->
   Hisob-kitob (qarz qolsa yopilmaydi) -> Tugadi. Xodim botda "Buyurtmalar"ni bossa, egasidan ruxsat so'raladi; xodim narx va to'lovni ko'rmaydi.
   "Lidlar" bo'limi qongiroq jadvalidan. Branch'da tayyor, main'ga (Render) egasi "ha" degach yuboriladi.
+- 25-dekabr: ILOVA TALABLARI (egasi): buyurtma = mijoz ismi + telefoni, tagida razmer, tayyor shablonli proyektlar, oyna va profil rangi, setka, podokonnik;
+  2-bo'lim tovar rasxodi (el, techka, zet...); 3-bo'lim holati. Hammasi qilindi: buyurtma ichida 3 ta bo'lim. Yana talab qo'shishi mumkin.
+  bot/rasxod.py: 16 shablon, profil metri, kesish ro'yxati, 6 metrlik profil soni, oyna, furnitura. ME'YORLAR TAXMINIY (el/techka/zet eni): egasi ustasidan
+  aniq raqam olib "Me'yorlar" ga yozishi kerak, saqlanmaguncha ilova ogohlantiradi. Me'yor hozir hamma seriya uchun bitta.
+- ROMCHI (Google Play: com.conamobile.romchi2, sayti oynachi.uz, Telegram t.me/romchi_rasmiy, dasturchi DavronXolikov): ochiq API topilmadi. Hozir: Romchi rasxodi skrinshoti yoki
+  PDF ilovaga tashlanadi, Claude o'qib ro'yxat qiladi (hali haqiqiy Romchi skrinshotida sinalmagan). To'g'ridan-to'g'ri ulanish uchun dasturchisi bilan gaplashish kerak.
