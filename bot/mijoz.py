@@ -18,6 +18,12 @@ REEL = "https://www.instagram.com/reel/"
 ALBOM = 10  # Telegram bitta albomda ko'pi bilan 10 ta rasm/video qabul qiladi
 db.q("CREATE TABLE IF NOT EXISTS mijoz_media (id INTEGER PRIMARY KEY AUTOINCREMENT, bolim TEXT, turi TEXT, "
      "file_id TEXT, izoh TEXT, ts REAL)")
+# Kim kirgani, nimani ko'rgani va yoqqan-yoqmagani (egasining o'zi hisobga olinmaydi)
+db.q("CREATE TABLE IF NOT EXISTS mijoz_odam (chat TEXT PRIMARY KEY, ism TEXT, username TEXT, tel TEXT, birinchi REAL, oxirgi REAL)")
+db.q("CREATE TABLE IF NOT EXISTS mijoz_korish (chat TEXT, bolim TEXT, ts REAL)")
+db.q("CREATE TABLE IF NOT EXISTS mijoz_baho (chat TEXT, bolim TEXT, baho TEXT, izoh TEXT, ts REAL, PRIMARY KEY(chat, bolim))")
+BAHO = {"zor": "😍", "yoqdi": "👍", "oyla": "🤔", "yoq": "👎"}
+BAHO_NOMI = {"zor": "juda yoqdi", "yoqdi": "yoqdi", "oyla": "o'ylab ko'radi", "yoq": "yoqmadi"}
 # Instagram'dagi videolar bot birinchi yonganda o'zi yuklab olinadi: (post, bo'lim, izoh)
 INSTADAN = [
     ("18135173278810375", "temir12", "Temir eshik, 12 sm. 8 000 000 so'm, dostavka va ustanovka ichida"),
@@ -86,6 +92,9 @@ def sahifa(kalit: str) -> tuple[str, list]:
     if video and not rasmlar(kalit):
         tugma.append([("🎬 Videosini ko'rish", REEL + video + "/")])
     if not ichki:
+        if kalit != "manzil":
+            matn += "\n\n❤️ Sizga yoqdimi? Pastdan bosing 👇"
+            tugma.append([(emoji, f"baho:{b}:{kalit}") for b, emoji in BAHO.items()])
         tugma.append([RAQAM])
     tugma.append([("⬅️ Orqaga", ota)] + ([("🏠 Bosh menyu", "bosh")] if ota != "bosh" else []))
     return matn, tugma
@@ -136,7 +145,8 @@ async def _bolim_korsat(chat: str, kalit: str, bosh: int = 0):
 YORDAM = ("📸 KATALOGNI TO'LDIRISH (buni faqat siz ko'rasiz)\n\n"
           "Shu yerga rasm yoki video tashlang, birdaniga 10 tagacha bo'ladi. Men qaysi bo'limga qo'yishni so'rayman, "
           "bitta tugma bosasiz.\n\nTagiga izoh yozsangiz, mijoz ham ko'radi. Masalan: Cloud modeli, 1 800 000 so'm\n\n"
-          "/rasmlar — qo'yilganlarni ko'rish va o'chirish")
+          "/rasmlar — qo'yilganlarni ko'rish va o'chirish\n"
+          "/statistika — nechta odam kirdi, nimani ko'rdi, yoqdimi\n/mijozlar — kimlar kirgani")
 _kutish: dict[str, asyncio.Task] = {}
 
 
@@ -317,9 +327,93 @@ def _kim(f: dict) -> str:
     return f.get("username") or " ".join(x for x in (f.get("first_name"), f.get("last_name")) if x) or str(f.get("id") or "")
 
 
+def _tola(o: dict) -> str:
+    return o["ism"] + (f" (@{o['username']})" if o["username"] else "")
+
+
+async def _tanish(chat: str, frm: dict, egasiga):
+    """Mijozni ro'yxatga oladi, birinchi marta kirgan bo'lsa egasiga aytadi."""
+    if _egasimi(chat):
+        return
+    ism = " ".join(x for x in (frm.get("first_name"), frm.get("last_name")) if x)[:80] or "Ismsiz"
+    yangi = not db.q("SELECT 1 FROM mijoz_odam WHERE chat=?", (chat,))
+    hozir = time.time()
+    db.q("INSERT INTO mijoz_odam(chat, ism, username, tel, birinchi, oxirgi) VALUES(?,?,?,'',?,?) "
+         "ON CONFLICT(chat) DO UPDATE SET ism=excluded.ism, username=excluded.username, oxirgi=excluded.oxirgi",
+         (chat, ism, frm.get("username") or "", hozir, hozir))
+    if yangi:
+        jami = db.q("SELECT COUNT(*) AS n FROM mijoz_odam")[0]["n"]
+        await egasiga(f"👤 Katalogga yangi mijoz kirdi: {ism}" + (f" (@{frm['username']})" if frm.get("username") else "")
+                      + f"\nJami: {jami} kishi")
+
+
+async def _baho(chat: str, frm: dict, baho: str, bolim: str, egasiga):
+    """Mijoz 😍 👍 🤔 👎 bosdi: saqlaymiz, egasiga aytamiz, izoh so'raymiz."""
+    if baho not in BAHO or bolim not in BOLIM:
+        return
+    if _egasimi(chat):
+        await _yoz(chat, "Siz egasisiz, bahoyingiz hisobga olinmaydi. Mijozda shu tugmalar ishlaydi 👌")
+        return
+    eski = db.q("SELECT baho FROM mijoz_baho WHERE chat=? AND bolim=?", (chat, bolim))
+    db.q("INSERT INTO mijoz_baho(chat, bolim, baho, izoh, ts) VALUES(?,?,?,'',?) "
+         "ON CONFLICT(chat, bolim) DO UPDATE SET baho=excluded.baho, ts=excluded.ts", (chat, bolim, baho, time.time()))
+    if eski and eski[0]["baho"] == baho:
+        return
+    db.kv_set(f"mijoz_izoh:{chat}", {"bolim": bolim, "ts": time.time()})
+    await egasiga(f"{BAHO[baho]} Katalogda baho: {BAHO_NOMI[baho]}\n👤 {_kim(frm)}\n🛒 {_nomi(bolim)}")
+    await _yoz(chat, {"zor": "😍 Rahmat! Raqamingizni qoldiring, menejerimiz qo'ng'iroq qilib, bepul o'lchab beradi.",
+                      "yoqdi": "👍 Rahmat! Yana nimani bilmoqchisiz? Shu yerga yozing yoki raqamingizni qoldiring.",
+                      "oyla": "🤔 Bemalol o'ylab ko'ring. Qaysi joyi o'ylantiryapti: narximi, rangimi, o'lchamimi? Shu yerga yozing.",
+                      "yoq": "🙏 Rostini aytganingiz uchun rahmat. Nimasi yoqmadi? Shu yerga yozing, mosini topib beramiz."}[baho],
+               klaviatura([[RAQAM], [("🏠 Bosh menyu", "bosh")]]))
+
+
+def _kun_boshi(ts: float) -> float:
+    return (ts + 5 * 3600) // 86400 * 86400 - 5 * 3600  # Toshkent vaqti bilan
+
+
+def statistika() -> str:
+    hozir = time.time()
+    son = lambda sql, *a: db.q(sql, a)[0]["n"]
+    kirgan = lambda ts: son("SELECT COUNT(*) AS n FROM mijoz_odam WHERE oxirgi>=?", ts)
+    yangi = lambda ts: son("SELECT COUNT(*) AS n FROM mijoz_odam WHERE birinchi>=?", ts)
+    bugun, hafta = _kun_boshi(hozir), hozir - 7 * 86400
+    q = [f"📊 KATALOG STATISTIKASI\n\n👥 Jami mijozlar: {yangi(0)} kishi",
+         f"• Bugun kirgan: {kirgan(bugun)}, shundan yangi: {yangi(bugun)}",
+         f"• 7 kunda kirgan: {kirgan(hafta)}, shundan yangi: {yangi(hafta)}",
+         "📞 Raqam qoldirgan: " + str(son("SELECT COUNT(*) AS n FROM mijoz_odam WHERE tel<>''")), "\n👀 Nimani ko'rishyapti (odam):"]
+    korish = db.q("SELECT bolim, COUNT(DISTINCT chat) AS n FROM mijoz_korish GROUP BY bolim ORDER BY n DESC")
+    q += [f"• {_nomi(r['bolim'])}: {r['n']}" for r in korish if r["bolim"] in BOLIM] or ["• hali yo'q"]
+    q.append("\n❤️ Yoqdimi:")
+    baho: dict = {}
+    for r in db.q("SELECT bolim, baho, COUNT(*) AS n FROM mijoz_baho GROUP BY bolim, baho"):
+        baho.setdefault(r["bolim"], {})[r["baho"]] = r["n"]
+    q += [f"• {_nomi(b)}: " + "  ".join(f"{BAHO[k]} {v[k]}" for k in BAHO if k in v) for b, v in baho.items() if b in BOLIM] or ["• hali baho yo'q"]
+    izohlar = db.q("SELECT b.*, o.ism, o.username FROM mijoz_baho b LEFT JOIN mijoz_odam o ON o.chat=b.chat "
+                   "WHERE b.izoh<>'' ORDER BY b.ts DESC LIMIT 5")
+    if izohlar:
+        q.append("\n💬 Oxirgi izohlar:")
+        q += [f"• {BAHO[r['baho']]} {r['ism'] or 'Mijoz'}: {r['izoh'][:150]}" for r in izohlar]
+    return "\n".join(q) + "\n\nKimligini ko'rish: /mijozlar"
+
+
+def mijozlar_royxati(soni: int = 20) -> str:
+    out = []
+    for o in map(dict, db.q("SELECT * FROM mijoz_odam ORDER BY oxirgi DESC LIMIT ?", (soni,))):
+        korgan = [r["bolim"] for r in db.q("SELECT bolim, MAX(ts) AS t FROM mijoz_korish WHERE chat=? GROUP BY bolim "
+                                          "ORDER BY t DESC LIMIT 4", (o["chat"],))]
+        baho = {r["bolim"]: BAHO[r["baho"]] for r in db.q("SELECT bolim, baho FROM mijoz_baho WHERE chat=?", (o["chat"],))}
+        vaqt = time.strftime("%d.%m %H:%M", time.gmtime(o["oxirgi"] + 5 * 3600))
+        out.append(f"👤 {_tola(o)}, {vaqt}" + (f"\n📞 {o['tel']}" if o["tel"] else "")
+                   + ("\n👀 " + ", ".join(re.sub(r"^\W+", "", BOLIM[b][0]) + (f" {baho[b]}" if b in baho else "")
+                                         for b in korgan if b in BOLIM) if korgan else ""))
+    return f"👥 OXIRGI {len(out)} TA MIJOZ\n\n" + "\n\n".join(out) if out else "👥 Hali mijoz kirmagan."
+
+
 async def _raqam_oldi(chat: str, frm: dict, tel: str, savol: str, egasiga):
     bolim = BOLIM.get(db.kv_get(f"mijoz_bolim:{chat}") or "")
     nima = re.sub(r"^\W+", "", bolim[0]) if bolim else "mahsulot tanlamagan"
+    db.q("UPDATE mijoz_odam SET tel=? WHERE chat=?", (tel, chat))
     if db.first_time(f"mijoz_raqam:{tel}:{nima}"):
         eslatma.raqam_qosh(tel, _kim(frm), "Telegram bot", nima)
         db.log_lead(channel="Telegram bot", username=_kim(frm), media_id=None, question=f"{nima}. {savol}".strip(),
@@ -341,6 +435,10 @@ async def yangilik(u: dict, egasiga):
     if cb:
         await _call("answerCallbackQuery", callback_query_id=cb["id"])
         kalit = cb.get("data") or "bosh"
+        await _tanish(chat, cb.get("from") or {}, egasiga)
+        if kalit.startswith("baho:"):
+            await _baho(chat, cb.get("from") or {}, *kalit.split(":")[1:3], egasiga)
+            return
         if kalit.split(":")[0] in ("qoy", "roy", "och"):
             if _egasimi(chat):
                 await _egasi_tugma(chat, kalit)
@@ -357,6 +455,8 @@ async def yangilik(u: dict, egasiga):
             return
         if kalit in BOLIM and kalit != "manzil":
             db.kv_set(f"mijoz_bolim:{chat}", kalit)
+            if not _egasimi(chat):
+                db.q("INSERT INTO mijoz_korish(chat, bolim, ts) VALUES(?,?,?)", (chat, kalit, time.time()))
         if rasmlar(kalit):
             await _bolim_korsat(chat, kalit)
             return
@@ -367,6 +467,7 @@ async def yangilik(u: dict, egasiga):
             await _yoz(chat, matn, klaviatura(tugma))
         return
     frm, text = msg.get("from") or {}, (msg.get("text") or "").strip()
+    await _tanish(chat, frm, egasiga)
     if _egasimi(chat):
         m = _media_ol(msg)
         if m:
@@ -377,6 +478,12 @@ async def yangilik(u: dict, egasiga):
             return
         if (msg.get("document") or {}).get("mime_type", "").startswith(("image/", "video/")):
             await _yoz(chat, "Buni fayl qilib emas, oddiy rasm yoki video qilib yuboring, shunda mijozga chiroyli chiqadi.")
+            return
+        if text.startswith("/statistika"):
+            await _yoz(chat, statistika()[:4000])
+            return
+        if text.startswith("/mijozlar"):
+            await _yoz(chat, mijozlar_royxati()[:4000])
             return
         if text.startswith("/rasmlar"):
             await _egasi_royxat(chat)
@@ -389,6 +496,10 @@ async def yangilik(u: dict, egasiga):
     elif not text or text.startswith("/"):
         await _bosh(chat)
     else:
+        kut = db.kv_get(f"mijoz_izoh:{chat}")
+        if kut and time.time() - kut["ts"] < 900:  # bahodan keyin yozgani izoh bo'lib ham saqlanadi
+            db.q("UPDATE mijoz_baho SET izoh=? WHERE chat=? AND bolim=?", (text[:500], chat, kut["bolim"]))
+            db.kv_set(f"mijoz_izoh:{chat}", None)
         t = asyncio.create_task(_savol(chat, frm, text, egasiga))  # javob 10 soniyacha yoziladi, boshqalar kutmasin
         _savollar.add(t)
         t.add_done_callback(_savollar.discard)
@@ -432,6 +543,11 @@ async def forever(egasiga):
     try:
         me = (await _call("getMe")).get("result") or {}
         await _call("setMyCommands", commands=[{"command": "start", "description": "Bosh menyu"}])
+        if config.TELEGRAM_CHAT_ID:  # bu buyruqlar faqat egasining menyusida ko'rinadi
+            await _call("setMyCommands", scope={"type": "chat", "chat_id": config.TELEGRAM_CHAT_ID}, commands=[
+                {"command": c, "description": d} for c, d in (
+                    ("start", "Bosh menyu"), ("statistika", "Nechta odam kirdi, nima yoqdi"),
+                    ("mijozlar", "Kimlar kirdi"), ("rasmlar", "Rasm va videolarni ko'rish, o'chirish"))])
         # Start bosishdan oldin mijoz ko'radigan yozuv va profildagi qisqa izoh
         await _call("setMyDescription", description="MM DVEROK katalogi, Urganch 🚪🪟\n\nTemir eshik, MDF eshik, Akfa va Engelberg "
                     "oyna-romlar: rasmi, videosi va narxi. Xorazm bo'ylab yetkazib, o'rnatib beramiz.\n\nPastdagi START ni bosing 👇")
