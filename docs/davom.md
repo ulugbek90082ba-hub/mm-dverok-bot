@@ -99,3 +99,4 @@
 - Nasiya/kredit savoli: egasi "telefonda kelishiladi" dedi. brain.py 14-qoida: bot bor ham, yo'q ham demaydi, menejerga qo'ng'iroq qilishni aytadi.
 - Blok sababi aniq: developers.facebook.com "Требуется подтверждение аккаунта" (необычные действия). Safari'da o'tmadi
   ("Продолжите на компьютере или в приложении Facebook"); kompyuterda yoki Facebook ilovasida tasdiqlash kerak.
+- Meta bloki paytida bot endi bitta tushunarli xabar yuboradi (ig.BLOK, nazorat.blok_ogoh, 3 soatda bir marta).

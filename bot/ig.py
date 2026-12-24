@@ -412,6 +412,19 @@ KERAKLI = ["pages_show_list", "instagram_basic", "instagram_manage_messages", "i
            "pages_manage_metadata", "pages_read_engagement"]
 
 
+BLOK = ("🔒 Meta botning ilovasini vaqtincha bloklagan: dasturchi akkauntini tasdiqlash kerak. "
+        "Kalit almashtirish yordam bermaydi.\n\n"
+        "Kompyuterda developers.facebook.com/apps ni oching → o'sha Facebook profili bilan kiring → "
+        "\"Подтвердить аккаунт\".\n"
+        "Ochilgach, bot o'zi xabar beradi va oxirgi 24 soatdagi javobsiz lidlarga yozadi. "
+        "Ungacha Direct va kommentlarga o'zingiz javob bering.")
+
+
+def bloklangan(e) -> bool:
+    """Meta butun ilovani bloklagan (API access blocked)."""
+    return "5258005" in str(e) or "api access blocked" in str(e).lower()
+
+
 async def tashxis() -> str:
     """Kalit nima uchun ishlamayotganini oddiy tilda aytadi (kalitning o'zi ko'rsatilmaydi)."""
     if not fb_mode():
@@ -427,6 +440,8 @@ async def tashxis() -> str:
             return None, type(e).__name__
     d, x = await sora("me", fields="id,name")
     if d is None:
+        if bloklangan(x):
+            return BLOK
         return f"❌ Kalit yaroqsiz (muddati tugagan yoki bekor qilingan).\n{x}"
     out.append(f"✅ Kalit tirik, profil: {d.get('name') or 'nomi berilmadi'}")
     d, x = await sora(DEFAULT_IG_ID, fields="id,username")

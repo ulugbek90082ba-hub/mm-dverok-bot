@@ -78,7 +78,20 @@ def _javobsiz(thread: dict):
     return sid, f.get("username") or sid, msgs, yangi[0]["ts"], salomli
 
 
+async def blok_ogoh():
+    """Meta bloki haqida bitta tushunarli xabar, 3 soatda ko'pi bilan bir marta."""
+    db.kv_set("direct_holat", "xato")  # ochilganda "Direct yana ochildi" xabari kelsin
+    if time.time() - (db.kv_get("blok_ogoh_ts") or 0) < TAKROR:
+        return
+    db.kv_set("blok_ogoh_ts", time.time())
+    await telegram.send(ig.BLOK)
+
+
 async def _ulanish_xatosi(e: Exception):
+    if ig.bloklangan(e):
+        log.error("Meta ilovani bloklagan")
+        await blok_ogoh()
+        return
     yopiq = ig.direct_yopiq(e)
     n = (db.kv_get("direct_xato_soni") or 0) + 1
     db.kv_set("direct_xato_soni", n)
@@ -106,6 +119,7 @@ async def tekshir(answer_dm, band):
     if db.kv_get("direct_holat") in ("yopiq", "xato"):
         await telegram.send("✅ Direct yana ochildi, bot xabarlarni ko'ryapti.")
     db.kv_set("direct_holat", "ok")
+    db.kv_set("blok_ogoh_ts", 0)
     db.kv_set("direct_xato_soni", 0)
     if db.kv_get("paused") or ig.dry_run():
         return
@@ -188,6 +202,10 @@ async def tekshir_komment(handle_comment):
     try:
         kommentlar = await ig.recent_comments()
     except Exception as e:
+        if ig.bloklangan(e):
+            db.kv_set("komment_holat", "xato")
+            await blok_ogoh()
+            return
         xato = str(e) if isinstance(e, ig.IGError) else type(e).__name__
         n = (db.kv_get("komment_xato_soni") or 0) + 1
         db.kv_set("komment_xato_soni", n)
@@ -227,7 +245,9 @@ async def tekshir_reklama(handle_comment):
     db.kv_set("reklama_holat", {"jami": len(hammasi), "ok": len(hammasi) - len(xatolar)})
     n = (db.kv_get("reklama_xato_soni") or 0) + 1 if xatolar else 0
     db.kv_set("reklama_xato_soni", n)
-    if n >= 3 and time.time() - (db.kv_get("reklama_ogoh_ts") or 0) >= 86400:
+    if xatolar and any(ig.bloklangan(x) for x in xatolar.values()):
+        await blok_ogoh()
+    elif n >= 3 and time.time() - (db.kv_get("reklama_ogoh_ts") or 0) >= 86400:
         db.kv_set("reklama_ogoh_ts", time.time())
         await telegram.send("⚠️ Bot ba'zi reklamalar ostidagi kommentlarni tekshira olmayapti: "
                             + ", ".join(hammasi[m] for m in xatolar) + ". Ularni qo'lda ham ko'ring va shu xabarni "
