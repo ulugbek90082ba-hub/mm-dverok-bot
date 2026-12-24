@@ -148,3 +148,4 @@
   (24 soat amal qiladi) yoki kanal admini @mmdverok_katalog_bot ni admin qiladi (tahrirlar o'zi keladi, 7 kun). Mijozga faqat o'lchami
   borligi aytiladi, soni va $ narxi emas. /ostatka egasiga.
 - MDF bo'limi vitrina: avval har modelning rasmi (nomi va tugma), narxi va ma'lumoti faqat ichiga kirganda (egasining talabi).
+- Egasi narxni '2500.000' deb yozadi = 2 500 000. Albom tagida nom+narx bo'lsa, hamma rasm-video shu modelga tushadi (_albom_modeli).
