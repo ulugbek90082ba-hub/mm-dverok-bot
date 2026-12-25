@@ -171,3 +171,5 @@
 - 25-dekabr 03:30: egasi "ekonomik variantga o'tkazamiz" dedi: tez rejim o'chirildi (CLAUDE_FAST standarti "0"), sarf hisoblagichi: bot/xarajat.py, Telegram /xarajat.
   Taxmin: 75 javob/kun = ~1,5 $/kun, ~45 $/oy (oldin 2 barobar). Bir necha kundan keyin /xarajat va console bilan solishtirish. 1 soatlik kesh to'g'ri: lidlar orasi ko'pincha 5-60 daqiqa.
 - ManyChat eslatmasi har kuni 11:24, 14:24, 17:24, 20:24; egasi "o'chirdim" desa rejali ish o'chiriladi. Keyin ilovani mukammallashtirish.
+- 25-dekabr 09:50: tungi Direct: hammasiga ~15 soniyada javob, video narxi to'g'ri (feya_19_853, umarbek_223, momin701: 8 mln). jahongir_jumaniyozovv videosi tanilmagan.
+  Tuzatish: _shared_media_id endi ig_post_media_id, id, asset_id va sarlavha bo'yicha ham taniydi; tanilmasa Telegram hisobotida "🔎 Videosi tanilmadi (...)" sababi chiqadi.

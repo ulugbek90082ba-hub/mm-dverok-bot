@@ -212,9 +212,11 @@ def _reklamadan(sender: str, ref: dict):
     if rek:
         db.kv_set(f"thread_media:{sender}", rek["post"])
         db.kv_set(f"thread_reklama:{sender}", rek["ads"][0])
+        db.kv_set(f"reklama_tanilmadi:{sender}", None)
     elif ref.get("ad_id"):  # yangi reklama: eski video bilan adashtirmaymiz
         db.kv_set(f"thread_media:{sender}", None)
         db.kv_set(f"thread_reklama:{sender}", None)
+        db.kv_set(f"reklama_tanilmadi:{sender}", str(ref["ad_id"]))
 
 
 def _dm_band(sender: str) -> bool:
@@ -239,6 +241,10 @@ def _shared_media_id(msgs):
             if p.get("reel_video_id"):
                 return reklama.asl(p["reel_video_id"])
             url = p.get("url") or ""
+            # post ulashilsa raqami boshqa maydonda yoki havolaning asset_id sida keladi: faqat o'zimizniki bo'lsa olamiz
+            for x in (p.get("ig_post_media_id"), p.get("id"), *re.findall(r"asset_id=(\d+)", url)):
+                if x and (reklama.bizniki(x) or db.get_media(reklama.asl(x))):
+                    return reklama.asl(x)
             rek = reklama.top(url=url)
             if rek:
                 return rek["post"]
@@ -246,7 +252,32 @@ def _shared_media_id(msgs):
                 link = (row.get("permalink") or "").rstrip("/")
                 if link and link.split("/")[-1] and link.split("/")[-1] in url:
                     return row["media_id"]
+            sarlavha = _tekis(p.get("title"))
+            if len(sarlavha) >= 20:  # sarlavhasi faqat bitta videomiznikiga to'g'ri kelsa
+                mos = {reklama.asl(r["media_id"]) for r in db.recent_media(200)
+                       if _tekis(r.get("caption"))[:60].startswith(sarlavha[:60])}
+                if len(mos) == 1:
+                    return mos.pop()
     return None
+
+
+def _tekis(s) -> str:
+    return re.sub(r"[\W_]+", " ", s or "").strip().lower()
+
+
+def _tanilmadi(sender: str, msgs: list[dict]) -> str:
+    """Video yoki reklama tanilmagan bo'lsa, egasiga (Claude'ga ko'rsatishi uchun) sababi. Lid matni va havola yozilmaydi."""
+    qism = []
+    for m in msgs:
+        for a in m.get("attachments", []) or []:
+            p = a.get("payload") or {}
+            qism.append(f"{a.get('type')}: " + (", ".join(
+                f"{k}={v}" if k.endswith("id") else f"{k}={' '.join(re.findall(r'(?<=//)[^/?]+|asset_id=[0-9]+', str(v)))}" if k == "url" else k
+                for k, v in p.items()) or "bo'sh"))
+    ad = db.kv_get(f"reklama_tanilmadi:{sender}")
+    if ad:
+        qism.append(f"reklama ad_id={ad}")
+    return "\n🔎 Videosi tanilmadi (" + "; ".join(qism)[:400] + ")" if qism else ""
 
 
 async def answer_dm(sender: str, msgs: list[dict]):
@@ -298,7 +329,7 @@ async def answer_dm(sender: str, msgs: list[dict]):
         await ig.send_dm(sender, res["reply"])
         log.info("Direct javob yuborildi: @%s", username)
         db.add_history(thread, "assistant", res["reply"])
-        await _report("Direct", username, text, res, m, time.time() - t0)
+        await _report("Direct", username, text, res, m, time.time() - t0, "" if m else _tanilmadi(sender, msgs))
     except Exception as e:
         log.exception("Direct xatosi: %s", e)
         ok = await _fallback_dm(sender)

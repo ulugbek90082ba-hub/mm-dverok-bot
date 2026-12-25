@@ -15,6 +15,11 @@ def top(media_id=None, ad_id=None, url: str = "") -> dict | None:
     return None
 
 
+def bizniki(media_id) -> bool:
+    """Ro'yxatdagi reklama posti yoki uning nusxasi."""
+    return any(str(media_id) in (r["post"], r["nusxa"]) for r in ROYXAT)
+
+
 def narx(post) -> str:
     """Egasi shu video uchun aytgan narx (Telegram /narx ustun), bo'lmasa bo'sh."""
     r = next((r for r in ROYXAT if r["post"] == str(post)), None)
