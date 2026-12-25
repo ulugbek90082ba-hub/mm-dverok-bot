@@ -181,3 +181,5 @@
 - 25-dekabr: ILOVANI MUKAMMALLASHTIRISH, tartib: rasmlar ✓, ertalabki reja ✓, ishga mas'ul odam, mijozga hisob varaqasi, oylik hisobot.
   Rasmlar: buyurtma_rasm, fayllar /data/rasm da (DB_PATH yonida), havola imzoli va ertasigacha ishlaydi, buyurtmaga 40 tagacha, disk 150 MB dan kam qolsa rad etadi.
   Reja: ilova.ertalab(), har kuni 8:00, egasi + ishchilar (ishchiga pulsiz), ish bo'lmasa yozmaydi. Ilovada "Bugun" filtri (kechikkanlar bilan). Serverga egasi "ha" desa chiqadi.
+- 25-dekabr 14:00: TOPILDI va tuzatildi: bot javob yozayotganda lid yana yozsa, oldingi xabari (telefon raqami ham) yo'qolardi, egasiga raqam bormasdi (hamza_kuryazov 09:59).
+  Endi xabarlar birlashtirib javob olinadi, yuborilayotgan javob to'xtatilmaydi (_dm_yuborilyapti). Serverga egasi "ha" desa chiqadi.

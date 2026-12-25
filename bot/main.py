@@ -18,6 +18,7 @@ app.include_router(ilova.router)
 
 DM_DEBOUNCE = 2.0  # lid ketma-ket bir nechta xabar yozsa, bittaga jamlab javob beramiz
 _dm_buffers: dict[str, list[dict]] = {}
+_dm_yuborilyapti: set[str] = set()  # javobi yuborilayotgan lidlar: bu paytda to'xtatsak, javob ikki marta ketardi
 _dm_tasks: dict[str, asyncio.Task] = {}
 _bg: set[asyncio.Task] = set()
 
@@ -26,6 +27,7 @@ def _spawn(coro):
     t = asyncio.create_task(coro)
     _bg.add(t)
     t.add_done_callback(_bg.discard)
+    return t
 
 
 def _has_words(text: str) -> bool:
@@ -200,9 +202,9 @@ async def handle_messaging(ev: dict, own_id: str):
         return
     _dm_buffers.setdefault(sender, []).append(msg)
     old = _dm_tasks.get(sender)
-    if old and not old.done():
-        old.cancel()
-    _dm_tasks[sender] = asyncio.create_task(_answer_dm_later(sender))
+    if old and not old.done() and sender not in _dm_yuborilyapti:
+        old.cancel()  # yozilayotgan javob to'xtaydi, xabarlari yangisi bilan birga javob oladi
+    _dm_tasks[sender] = _spawn(_answer_dm_later(sender))
 
 
 def _reklamadan(sender: str, ref: dict):
@@ -228,11 +230,17 @@ def _dm_band(sender: str) -> bool:
 async def _answer_dm_later(sender: str):
     try:
         await asyncio.sleep(DM_DEBOUNCE)
+        while sender in _dm_yuborilyapti:  # oldingi javob ketib, suhbatga yozilib bo'lsin
+            await asyncio.sleep(0.3)
     except asyncio.CancelledError:
         return
     msgs = _dm_buffers.pop(sender, [])
-    if msgs:
+    if not msgs:
+        return
+    try:
         await answer_dm(sender, msgs)
+    except asyncio.CancelledError:  # lid yana yozdi: bu xabarlar (masalan, telefon raqami) yo'qolmasin
+        _dm_buffers[sender] = msgs + _dm_buffers.get(sender, [])
 
 
 def _shared_media_id(msgs):
@@ -295,6 +303,7 @@ async def answer_dm(sender: str, msgs: list[dict]):
             return
         # Xodim gaplashayotgan bo'lsa ham, lid yangi video yoki reklamadan so'rasa, shu video narxini aytamiz
         if db.owner_took_over(thread) and not (_shared_media_id(msgs) or any(x.get("_reklama") for x in msgs)):
+            _dm_yuborilyapti.add(sender)
             db.add_history(thread, "user", text)
             await telegram.send(f"👤 Direct (@{sender}) — siz o'zingiz gaplashyapsiz, bot aralashmadi:\n{text}")
             return
@@ -324,6 +333,7 @@ async def answer_dm(sender: str, msgs: list[dict]):
         if notes and not shared:
             extra += "\nLid rasm/video/post yubordi, lekin u bizning qaysi videomiz ekanini aniqlab bo'lmadi."
         res = await brain.make_reply("dm", username, text or "(bo'sh xabar)", m, db.get_history(thread), extra)
+        _dm_yuborilyapti.add(sender)
         db.add_history(thread, "user", text)
         if res["skip"] or not res["reply"].strip():
             return
@@ -332,6 +342,7 @@ async def answer_dm(sender: str, msgs: list[dict]):
         db.add_history(thread, "assistant", res["reply"])
         await _report("Direct", username, text, res, m, time.time() - t0, "" if m else _tanilmadi(sender, msgs))
     except Exception as e:
+        _dm_yuborilyapti.add(sender)
         log.exception("Direct xatosi: %s", e)
         ok = await _fallback_dm(sender)
         db.kv_set(f"dm_ketmadi:{sender}", not ok)  # Direct ochilgach nazorat qayta urinadi
@@ -339,6 +350,8 @@ async def answer_dm(sender: str, msgs: list[dict]):
             f"⚠️ Direct'da muammo bo'ldi ({sender}): {text}\nXato: {e}\n"
             + ("✅ Mijozga qisqa zaxira javob yuborildi, u javobsiz qolmadi." if ok
                else "❌ Zaxira javob ham ketmadi — qo'lda yozing."))
+    finally:
+        _dm_yuborilyapti.discard(sender)
 
 
 FALLBACK = ("Assalomu alaykum! Yozganingiz uchun rahmat 🙏 Ustamiz o'zi qo'ng'iroq qilib, hammasini "
