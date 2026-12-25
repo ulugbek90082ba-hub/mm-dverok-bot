@@ -177,3 +177,7 @@
   /solishtir savol: ikki model javobi yonma-yon; /tejamkor, /aqlli: almashtirish. Haqiqiy API bilan sinalmagan, serverga chiqqach /solishtir bilan ko'rish.
 - Reklama (3 kun): 27-oktabr temir 0,12 $/yozgan, 5 yil 0,27, 6-dekabr 0,26, MDF 0,35, 12-dekabr 0,80; Shaydo Sharm 0,65, Naftalan 1,03. Naftalan'ni to'xtatish egasidan so'ralgan, "ha" demagan.
 - 25-dekabr: Naftalan guruhi (120258606757250091) egasining roziligi bilan to'xtatildi (3 kunda 3,09 $, 3 kishi yozgan). Qayta yoqish: enable_adset, faqat egasi aytsa.
+- 25-dekabr: tejamkor model serverga chiqdi (cfa345f). Egasi: "qoidalar o'zgarmasin"; /solishtir skrinshotlari kutilmoqda.
+- 25-dekabr: ILOVANI MUKAMMALLASHTIRISH, tartib: rasmlar ✓, ertalabki reja ✓, ishga mas'ul odam, mijozga hisob varaqasi, oylik hisobot.
+  Rasmlar: buyurtma_rasm, fayllar /data/rasm da (DB_PATH yonida), havola imzoli va ertasigacha ishlaydi, buyurtmaga 40 tagacha, disk 150 MB dan kam qolsa rad etadi.
+  Reja: ilova.ertalab(), har kuni 8:00, egasi + ishchilar (ishchiga pulsiz), ish bo'lmasa yozmaydi. Ilovada "Bugun" filtri (kechikkanlar bilan). Serverga egasi "ha" desa chiqadi.

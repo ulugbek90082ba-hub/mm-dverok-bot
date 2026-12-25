@@ -10,9 +10,11 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
+import shutil
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl
 
 import httpx
@@ -26,6 +28,11 @@ router = APIRouter()
 SAHIFA = os.path.join(os.path.dirname(__file__), "ilova.html")
 KIRISH_MUDDATI = 24 * 3600
 KALIT_MUDDATI = 180 * 86400  # telefondagi ilova shuncha vaqt ochilmasa, qaytadan kiriladi
+RASM_JOYI = os.path.join(os.path.dirname(os.path.abspath(config.DB_PATH)), "rasm")
+RASM_LIMIT = 40  # bitta buyurtmaga
+DISK_ZAXIRA = 150_000_000  # rasm diskni to'ldirib, bazani to'xtatib qo'ymasin
+TOSHKENT = timezone(timedelta(hours=5))
+REJA_SOATI = 8
 KUTISH_LIMIT = 20  # javob kutayotgan begonalar ko'payib ketmasin
 
 BOSQICH = ["Qo'ng'iroq", "O'lchov", "Narx va avans", "Tayyorlash", "O'rnatish", "Hisob-kitob", "Tugadi"]
@@ -50,6 +57,8 @@ for _sql in (
     """CREATE TABLE IF NOT EXISTS buyurtma_tarix (
         id INTEGER PRIMARY KEY AUTOINCREMENT, buyurtma INTEGER, ts REAL, kim TEXT, matn TEXT, bosqich INTEGER,
         pul INTEGER DEFAULT 0)""",
+    """CREATE TABLE IF NOT EXISTS buyurtma_rasm (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, buyurtma INTEGER, fayl TEXT, bosqich INTEGER, kim TEXT, tg_id TEXT, ts REAL)""",
     "CREATE TABLE IF NOT EXISTS jamoa (tg_id TEXT PRIMARY KEY, ism TEXT, username TEXT, holat TEXT, ts REAL)",
     "CREATE TABLE IF NOT EXISTS ilova_kalit (hash TEXT PRIMARY KEY, tg_id TEXT, ism TEXT, ts REAL)",
 ):
@@ -243,11 +252,31 @@ def _bolalari(jadval: str, i: int) -> list[dict]:
     return [dict(r) for r in db.q(f"SELECT * FROM {jadval} WHERE buyurtma=? ORDER BY id", (i,))]
 
 
+def _rasm_kaliti() -> bytes:
+    k = db.kv_get("rasm_kaliti")
+    if not k:
+        k = secrets.token_hex(32)
+        db.kv_set("rasm_kaliti", k)
+    return k.encode()
+
+
+def _imzo(fayl: str, kun: int) -> str:
+    return hmac.new(_rasm_kaliti(), f"{fayl}:{kun}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def rasm_havola(fayl: str) -> str:
+    """Rasm havolasi ertasi kungacha ishlaydi: jamoadan chiqqan odam eski havola bilan ko'rolmaydi."""
+    kun = int(time.time() // 86400) + 1
+    return f"/ilova/rasm/{fayl}?k={kun}&i={_imzo(fayl, kun)}"
+
+
 def toliq(b: dict, egasi: bool) -> dict:
     """Buyurtma razmer, to'lov va tarixi bilan. Xodimga pulga oid hech narsa qo'shilmaydi."""
     razmer, tarix = _bolalari("buyurtma_razmer", b["id"]), _bolalari("buyurtma_tarix", b["id"])
     meyor = db.kv_get("rasxod_meyor") or {}
-    umumiy = {"rasxod": _bolalari("buyurtma_rasxod", b["id"]), "rasxod_hisob": rasxod.hisobla(razmer, meyor)}
+    umumiy = {"rasxod": _bolalari("buyurtma_rasxod", b["id"]), "rasxod_hisob": rasxod.hisobla(razmer, meyor),
+              "rasm": [{"id": x["id"], "url": rasm_havola(x["fayl"]), "bosqich": x["bosqich"], "kim": x["kim"], "ts": x["ts"]}
+                       for x in _bolalari("buyurtma_rasm", b["id"])]}
     for r in razmer:
         r["ogoh"] = rasxod.ogoh(r)
     if not egasi:
@@ -450,6 +479,51 @@ async def _rasxod_ochir(d, egasi, ism):
     return b["id"]
 
 
+async def _rasm(d, egasi, ism):
+    """Joy yoki tayyor ish rasmi. Qaysi bosqichda qo'yilgani o'zi yoziladi."""
+    b = _bitta(d.get("id"))
+    fayl = d.get("fayllar")
+    if not isinstance(fayl, list) or not 1 <= len(fayl) <= 6:
+        raise Xato("Bir martada 1 tadan 6 tagacha rasm tanlang.")
+    if len(_bolalari("buyurtma_rasm", b["id"])) + len(fayl) > RASM_LIMIT:
+        raise Xato(f"Bitta buyurtmaga {RASM_LIMIT} tagacha rasm qo'yiladi. Keraksizini o'chiring.")
+    rasmlar = []
+    for f in fayl:
+        try:
+            x = base64.b64decode(str(f).removeprefix("data:image/jpeg;base64,"), validate=True)
+        except ValueError:
+            x = b""
+        if not x.startswith(b"\xff\xd8\xff") or len(x) > 3_000_000:
+            raise Xato("Rasmni o'qib bo'lmadi, boshqasini tanlang.")
+        rasmlar.append(x)
+    os.makedirs(RASM_JOYI, exist_ok=True)
+    if shutil.disk_usage(RASM_JOYI).free < DISK_ZAXIRA + sum(map(len, rasmlar)):
+        raise Xato("Serverda rasm uchun joy qolmadi. Rahbarga ayting.")
+    for x in rasmlar:
+        nom = secrets.token_hex(16) + ".jpg"
+        with open(os.path.join(RASM_JOYI, nom), "wb") as f:
+            f.write(x)
+        db.q("INSERT INTO buyurtma_rasm(buyurtma, fayl, bosqich, kim, tg_id, ts) VALUES(?,?,?,?,?,?)",
+             (b["id"], nom, b["bosqich"], ism, d["_kim"], time.time()))
+    _tarix(b["id"], ism, f"Rasm qo'shildi: {len(rasmlar)} ta")
+    return b["id"]
+
+
+async def _rasm_ochir(d, egasi, ism):
+    b = _bitta(d.get("id"))
+    r = db.q("SELECT * FROM buyurtma_rasm WHERE id=? AND buyurtma=?", (d.get("rasm"), b["id"]))
+    if r:
+        if not egasi and r[0]["tg_id"] != d["_kim"]:
+            raise Xato("Boshqa odam qo'ygan rasmni faqat rahbar o'chiradi.")
+        db.q("DELETE FROM buyurtma_rasm WHERE id=?", (r[0]["id"],))
+        try:
+            os.remove(os.path.join(RASM_JOYI, r[0]["fayl"]))
+        except FileNotFoundError:
+            pass
+        _tarix(b["id"], ism, "Rasm o'chirildi")
+    return b["id"]
+
+
 ROMCHI = """Senga rom ustalari uchun "Romchi" ilovasidan (yoki shunga o'xshash dasturdan) olingan rasxod skrinshotlari yoki PDF
 beriladi. Undagi har bir material qatorini ko'chir: nomi (rasmda qanday yozilgan bo'lsa shunday), miqdori va birligi (m, dona,
 kv.m, kg). Raqamni o'zgartirma, hisoblama, taxmin qilma: aniq o'qilmasa o'sha qatorni tashlab ket. Bir nechta rasmda takrorlangan
@@ -558,13 +632,71 @@ async def _telefonlar_chiqar(d, egasi, ism):
 
 
 AMAL = {"qosh": _qosh, "ozgart": _ozgart, "keyingi": _keyingi, "razmer": _razmer, "razmer_ochir": _razmer_ochir,
-        "rasxod": _rasxod, "rasxod_ochir": _rasxod_ochir, "romchi": _romchi}
+        "rasxod": _rasxod, "rasxod_ochir": _rasxod_ochir, "romchi": _romchi,
+        "rasm": _rasm, "rasm_ochir": _rasm_ochir}
 EGASI_AMAL = {  # xodimga yopiq
               "narx": _narx, "meyor": _meyor, "tolov": _tolov, "tolov_ochir": _tolov_ochir, "bekor": _bekor, "orqaga": _orqaga,
               "lid_yoq": _lid_yoq, "jamoa": _jamoa, "telefonlar_chiqar": _telefonlar_chiqar}
 
 
+# ---------------- ERTALABKI REJA ----------------
+def reja(egasi: bool, bugun: str) -> str:
+    """Bugungi, kechikkan va kuni belgilanmagan ishlar. Qarz faqat egasiga. Ish bo'lmasa bo'sh matn."""
+    ish = [toliq(dict(r), egasi) for r in db.q("SELECT * FROM buyurtma WHERE bekor=0 AND bosqich<? ORDER BY sana, id", (TUGADI,))]
+
+    def qator(b, sana=False):
+        return (f"• {BOSQICH[b['bosqich']]}: №{b['id']} {b['ism']}" + (f", {b['tuman']}" if b["tuman"] else "")
+                + (f", {b['manzil']}" if b["manzil"] else "") + f", {b['tel']}"
+                + (f" (kuni {b['sana'][8:]}.{b['sana'][5:7]} edi)" if sana else ""))
+
+    def bolim(nom, qatorlar):
+        if not qatorlar:
+            return []
+        ortiq = [f"… yana {len(qatorlar) - 10} ta, ilovada ko'ring"] if len(qatorlar) > 10 else []
+        return ["\n".join([f"{nom} ({len(qatorlar)})", *(q[:220] for q in qatorlar[:10]), *ortiq])]
+
+    b = bolim("📅 Bugun", [qator(x) for x in ish if x["sana"] == bugun])
+    b += bolim("⏰ Kechikyapti", [qator(x, True) for x in ish if x["sana"] and x["sana"] < bugun])
+    b += bolim("❔ Kuni belgilanmagan", [qator(x) for x in ish if not x["sana"]])
+    if egasi:
+        qarz = [x for x in ish if x["bosqich"] == HISOB and x["qarz"] > 0]
+        b += bolim("💰 Ish bitgan, qarzi qolgan", [f"• №{x['id']} {x['ism']}, {x['tel']}: " + f"{x['qarz']:,}".replace(",", " ") + " so'm"
+                                                  for x in qarz])
+    return "\n\n".join(["☀️ Bugungi ish rejasi", *b]) if b else ""
+
+
+async def ertalab():
+    """Har kuni soat 8 da (Toshkent) egasiga va xodimlarga reja yuboradi."""
+    while True:
+        try:
+            now = datetime.now(TOSHKENT)
+            kun = now.strftime("%Y-%m-%d")
+            if REJA_SOATI <= now.hour < 12 and db.kv_get("ilova_reja") != kun:
+                db.kv_set("ilova_reja", kun)
+                odamlar = [(config.TELEGRAM_CHAT_ID, True)]
+                odamlar += [(r["tg_id"], False) for r in db.q("SELECT tg_id FROM jamoa WHERE holat='ishchi'")]
+                for chat, egasi in odamlar:
+                    matn = reja(egasi, kun)
+                    if matn:
+                        try:
+                            await _xabar(matn, chat, tugma() if config.ILOVA_BOT_TOKEN else None)
+                        except Exception as e:  # bittasiga bormasa, qolganlari olaversin
+                            log.error("Reja yuborilmadi: %s", type(e).__name__)
+        except Exception as e:
+            log.error("Ertalabki reja xatosi: %s", type(e).__name__)
+        await asyncio.sleep(60)
+
+
 # ---------------- WEB ----------------
+@router.get("/ilova/rasm/{fayl}")
+async def rasm_ber(fayl: str, k: int = 0, i: str = ""):
+    yol = os.path.join(RASM_JOYI, fayl)
+    if (not re.fullmatch(r"[0-9a-f]{32}\.jpg", fayl) or k < time.time() // 86400
+            or not hmac.compare_digest(_imzo(fayl, k).encode(), i.encode()) or not os.path.exists(yol)):
+        return JSONResponse({"xato": "Rasm topilmadi"}, 404)
+    return FileResponse(yol, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.get("/ilova")
 async def sahifa():
     with open(SAHIFA, encoding="utf-8") as f:
@@ -602,6 +734,7 @@ async def api(request: Request):
             f = AMAL.get(amal) or (EGASI_AMAL.get(amal) if egasi else None)
             if not f:
                 raise Xato("Bunga ruxsat yo'q.")
+            d["_kim"] = str(u["id"])
             i = await f(d, egasi, (u.get("first_name") or "Xodim")[:40])
             if i:
                 db.q("UPDATE buyurtma SET updated=? WHERE id=?", (time.time(), i))
