@@ -14,9 +14,9 @@ NARX = {"claude-opus-5-5": (4, 20, 0.2), "claude-opus-5-6": (4, 20, 0.2),
 db.q("CREATE TABLE IF NOT EXISTS sarf (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, tur TEXT, dollar REAL)")
 
 
-def hisobla(u) -> float:
+def hisobla(u, model: str = "") -> float:
     n = lambda x, k: getattr(x, k, None) or 0
-    kir, chiq, oqi = NARX.get(config.CLAUDE_MODEL, (4, 20, 0.2))
+    kir, chiq, oqi = next((v for k, v in NARX.items() if (model or config.CLAUDE_MODEL).startswith(k)), (4, 20, 0.2))
     yoz = n(u, "cache_creation_input_tokens")
     soat = min(yoz, n(getattr(u, "cache_creation", None), "ephemeral_1h_input_tokens"))
     jami = (n(u, "input_tokens") * kir + n(u, "output_tokens") * chiq + n(u, "cache_read_input_tokens") * oqi
@@ -27,7 +27,7 @@ def hisobla(u) -> float:
 def yoz(resp, tur: str):
     """Hisob xatosi hech qachon lidga javobni to'xtatmasin."""
     try:
-        db.q("INSERT INTO sarf(ts, tur, dollar) VALUES(?,?,?)", (time.time(), tur, hisobla(resp.usage)))
+        db.q("INSERT INTO sarf(ts, tur, dollar) VALUES(?,?,?)", (time.time(), tur, hisobla(resp.usage, str(getattr(resp, "model", "") or ""))))
     except Exception as e:
         log.warning("Sarf yozilmadi: %s", type(e).__name__)
 

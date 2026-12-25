@@ -119,9 +119,10 @@ def _system_blocks():
     ]
 
 
-async def _call(messages, system, effort, max_tokens, schema=None, fast=False):
+async def _call(messages, system, effort, max_tokens, schema=None, fast=False, model=None):
+    model = model or config.CLAUDE_MODEL
     kwargs = dict(
-        model=config.CLAUDE_MODEL,
+        model=model,
         max_tokens=max_tokens,
         system=system,
         messages=messages,
@@ -140,6 +141,12 @@ async def _call(messages, system, effort, max_tokens, schema=None, fast=False):
         kwargs.pop("speed")
         resp = await client.beta.messages.create(**kwargs)
     xarajat.yoz(resp, "javob" if schema is REPLY_SCHEMA else "boshqa")
+    if resp.stop_reason == "schema_enforcement_failed":  # javob shaklga tushmagan: bir marta qayta so'raymiz
+        kwargs.pop("speed", None)
+        resp = await client.beta.messages.create(**kwargs)
+        xarajat.yoz(resp, "boshqa")
+        if resp.stop_reason == "schema_enforcement_failed":
+            raise RuntimeError("Model javobi shaklga tushmadi")
     if resp.stop_reason == "refusal":
         raise RuntimeError("Model javob berishdan bosh tortdi")
     return next((b.text for b in resp.content if b.type == "text"), "")
@@ -166,8 +173,13 @@ def _tashkent_now():
     return datetime.now(timezone(timedelta(hours=5))).strftime("%Y-%m-%d %H:%M")
 
 
+def javob_modeli() -> str:
+    """Egasi /aqlli desa kuchli, /tejamkor desa arzon model javob yozadi."""
+    return config.CLAUDE_MODEL if db.kv_get("javob_aqlli") else config.JAVOB_MODEL
+
+
 async def make_reply(channel: str, username: str, text: str, media: dict | None, history: list[dict],
-                     extra_context: str = "") -> dict:
+                     extra_context: str = "", model: str | None = None) -> dict:
     """channel: 'comment' yoki 'dm'."""
     parts = [f"KANAL: {'Instagram komment (ochiq, hamma ko`radi)' if channel == 'comment' else 'Instagram Direct (shaxsiy)'}",
              f"LID: @{username or 'nomalum'}", f"HOZIRGI VAQT (Toshkent): {_tashkent_now()}"]
@@ -189,5 +201,5 @@ async def make_reply(channel: str, username: str, text: str, media: dict | None,
             f"{'Lid' if h['role'] == 'user' else 'Biz'}: {h['text']}" for h in history))
     parts.append(f"LIDNING YANGI XABARI:\n{text}")
     raw = await _call([{"role": "user", "content": "\n\n".join(parts)}], _system_blocks(),
-                      config.CLAUDE_EFFORT, 2000, schema=REPLY_SCHEMA, fast=config.CLAUDE_FAST)
+                      config.CLAUDE_EFFORT, 2000, schema=REPLY_SCHEMA, fast=config.CLAUDE_FAST, model=model or javob_modeli())
     return json.loads(raw)

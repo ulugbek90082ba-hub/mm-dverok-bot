@@ -173,3 +173,6 @@
 - ManyChat eslatmasi har kuni 11:24, 14:24, 17:24, 20:24; egasi "o'chirdim" desa rejali ish o'chiriladi. Keyin ilovani mukammallashtirish.
 - 25-dekabr 09:50: tungi Direct: hammasiga ~15 soniyada javob, video narxi to'g'ri (feya_19_853, umarbek_223, momin701: 8 mln). jahongir_jumaniyozovv videosi tanilmagan.
   Tuzatish: _shared_media_id endi ig_post_media_id, id, asset_id va sarlavha bo'yicha ham taniydi; tanilmasa Telegram hisobotida "🔎 Videosi tanilmadi (...)" sababi chiqadi.
+- 25-dekabr 12:00: egasi botni yanada tejamkor qilishni so'radi (o'chirmasdan). Lidga javob JAVOB_MODEL (claude-sonnet-5-6, 2 barobar arzon, ~22 $/oy), video tahlili CLAUDE_MODEL da.
+  /solishtir savol: ikki model javobi yonma-yon; /tejamkor, /aqlli: almashtirish. Haqiqiy API bilan sinalmagan, serverga chiqqach /solishtir bilan ko'rish.
+- Reklama (3 kun): 27-oktabr temir 0,12 $/yozgan, 5 yil 0,27, 6-dekabr 0,26, MDF 0,35, 12-dekabr 0,80; Shaydo Sharm 0,65, Naftalan 1,03. Naftalan'ni to'xtatish egasidan so'ralgan, "ha" demagan.

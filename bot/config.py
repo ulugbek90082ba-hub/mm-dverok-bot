@@ -17,6 +17,7 @@ WEBHOOK_VERIFY_TOKEN = _env("WEBHOOK_VERIFY_TOKEN", "mmdverok-verify")
 
 # Claude
 CLAUDE_MODEL = _env("CLAUDE_MODEL", "claude-opus-5-5")
+JAVOB_MODEL = _env("JAVOB_MODEL", "claude-sonnet-5-6")  # lidga javob: 2 barobar arzon; video tahlili CLAUDE_MODEL da qoladi
 CLAUDE_EFFORT = _env("CLAUDE_EFFORT", "low")          # javob tezligi uchun
 CLAUDE_FAST = _env("CLAUDE_FAST", "0") == "1"          # fast mode: tezroq, lekin 2x narx; egasi tejashni tanladi
 ANALYSIS_EFFORT = _env("ANALYSIS_EFFORT", "high")      # video tahlili uchun

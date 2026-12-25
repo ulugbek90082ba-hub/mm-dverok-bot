@@ -41,6 +41,7 @@ HELP = """🤖 MM DVEROK bot paneli
 
 📋 /ilova — buyurtmalar ilovasi: mijoz, razmer, ish bosqichlari, to'lovlar
 💵 /xarajat — bot qancha pul sarflayapti: bugun, kecha, oy
+⚖️ /solishtir savol — tejamkor va qimmat model javobini yonma-yon ko'rish
 📘 /savdo — savdoni kuchaytirish qo'llanmasi (skript, aksiya, maslahatlar)
 📚 /baza — bilimlar bazasi: har bir mahsulot bo'yicha hamma ma'lumot
 🎬 /videolar — bot tahlil qilgan videolar
@@ -317,7 +318,7 @@ async def _handle(text: str, chat_id: str):
     # "Tahlil", "jonli" kabi buyruqni / siz yozsa ham tushunsin
     _w = t.split(" ")[0].lower()
     if not t.startswith("/") and _w in {"tahlil", "holat", "jonli", "sinovrejim", "pauza", "davom",
-                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo", "ilova", "xarajat"}:
+                                         "lidlar", "raqamlar", "hisobot", "qonunlar", "yordam", "baza", "videolar", "ishlar", "mijozlar", "savdo", "ilova", "xarajat", "solishtir", "aqlli", "tejamkor"}:
         t = "/" + t
     hv = re.fullmatch(r"https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:reel|reels|p|tv)/([\w-]+)/?(?:\?\S*)?", t)
     if hv:  # faqat havola tashlansa, post raqamini topib beramiz (target uchun kerak)
@@ -343,6 +344,20 @@ async def _handle(text: str, chat_id: str):
     elif cmd == "/xarajat":
         from . import xarajat
         await send(xarajat.matn(), chat_id)
+    elif cmd == "/solishtir":
+        from . import brain
+        if not arg:
+            await send("Lid savolini yozing, masalan:\n/solishtir Temir eshik narxi qancha?", chat_id)
+            return
+        a, b = await asyncio.gather(*(brain.make_reply("dm", "sinov", arg, None, [], model=m)
+                                      for m in (config.JAVOB_MODEL, config.CLAUDE_MODEL)))
+        await send(f"💚 TEJAMKOR:\n{a['reply']}\n\n💎 QIMMAT:\n{b['reply']}\n\n"
+                   f"Hozir ishlayotgani: {'💎 qimmat' if db.kv_get('javob_aqlli') else '💚 tejamkor'}. "
+                   "Almashtirish: /tejamkor yoki /aqlli", chat_id)
+    elif cmd in ("/aqlli", "/tejamkor"):
+        db.kv_set("javob_aqlli", cmd == "/aqlli")
+        await send("💎 Lidlarga endi qimmatroq, kuchli model javob yozadi." if cmd == "/aqlli"
+                   else "💚 Lidlarga endi tejamkor model javob yozadi.", chat_id)
     elif cmd == "/ilova":
         await send("📋 Buyurtmalar ilovasi. Xodim qo'shish uchun unga ilova botini yuboring: u «Buyurtmalar» "
                    "tugmasini bossa, sizdan ruxsat so'raladi.", chat_id, buttons=ilova.havola())
