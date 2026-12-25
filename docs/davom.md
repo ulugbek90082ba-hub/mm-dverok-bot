@@ -176,3 +176,4 @@
 - 25-dekabr 12:00: egasi botni yanada tejamkor qilishni so'radi (o'chirmasdan). Lidga javob JAVOB_MODEL (claude-sonnet-5-6, 2 barobar arzon, ~22 $/oy), video tahlili CLAUDE_MODEL da.
   /solishtir savol: ikki model javobi yonma-yon; /tejamkor, /aqlli: almashtirish. Haqiqiy API bilan sinalmagan, serverga chiqqach /solishtir bilan ko'rish.
 - Reklama (3 kun): 27-oktabr temir 0,12 $/yozgan, 5 yil 0,27, 6-dekabr 0,26, MDF 0,35, 12-dekabr 0,80; Shaydo Sharm 0,65, Naftalan 1,03. Naftalan'ni to'xtatish egasidan so'ralgan, "ha" demagan.
+- 25-dekabr: Naftalan guruhi (120258606757250091) egasining roziligi bilan to'xtatildi (3 kunda 3,09 $, 3 kishi yozgan). Qayta yoqish: enable_adset, faqat egasi aytsa.
